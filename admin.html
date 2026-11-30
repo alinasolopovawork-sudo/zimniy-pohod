@@ -219,7 +219,7 @@ td.ck,th.ck{width:34px;padding-inline:4px}
 /* ===== справочники из мини-аппа (index.html: DAYS, TASKS) ===== */
 const DAYS=[["Сборы","02.12"],["В путь","03.12"],["Привал","04.12"],["Ночёвка","05.12"],["У костра","06.12"]];
 const TASKS=[
- ["Присоединиться к каналу похода","Посмотреть Урок 1","Заполнить анкету «Рефлексия о себе»","Собрать свою творческую ДНК","Подготовиться к первому уроку","Поставить напоминание об эфире"],
+ ["Присоединиться к каналу похода","Посмотреть Урок 1","Заполнить анкету «Рефлексия о себе»","Собрать свою творческую ДНК","Поставить напоминание об эфире"],
  ["Посмотреть свой 1-й урок по съёмке","Составить список кадров","Снять первые кадры"],
  ["Посмотреть урок 2","Отобрать лучшие кадры","Выбрать музыку","Начать монтаж"],
  ["Закончить монтаж и поделиться ссылкой в канале"],
@@ -256,7 +256,7 @@ function fromLive(d){
     return {id:r.id,name:[r.first,r.last].filter(Boolean).join(' ')||'без имени',user:r.user||'',phone:r.phone||'',src:r.src||'без метки',
       inChannel:r.inChannel===true?true:r.inChannel===false?false:null,started:Date.parse(r.started)||NOW,reg:r.reg?Date.parse(r.reg):0,contact:!!r.reg,opened,admin:!!r.admin,blocked:!!r.blocked,tasks,day,
       idea:sn.idea||'',video:sn.video||'',qs:sn.questions||[],letter:!!sn.letter,
-      remind:!!(ev.remind||tasks[0][5]),channelClick:!!(ev['link:channel']||tasks[0][0]),
+      remind:!!(ev.remind||tasks[0][4]),channelClick:!!(ev['link:channel']||tasks[0][0]),
       l1:!!(ev['link:l1']||tasks[0][1]||tasks[1][0]),l2:!!(ev['link:l2']||tasks[2][0]),
       live:!!(ev['link:live']||tasks[4][1]),pass:!!(sn.pass||ev.claim),exp:!!ev['link:exp'],
       bought:sti===3,st:sti,man:ld.manager||'—',note:ld.note||'',crm:!!ld.crm,deal:ld.deal||'',
@@ -272,7 +272,7 @@ function demo(){
   const NM=["Аня","Катя","Маша","Лиза","Даша","Полина","Ира","Оля","Света","Наташа","Юля","Вика"], LN=["К.","С.","М.","Л.","Р.","Т."];
   const ID=["бабушка и её тетрадь с рецептами","мой утренний путь до работы","один день на даче у мамы","моя собака и первый снег"];
   const QU=["Как перестать стесняться снимать на улице?","На какой телефон лучше снимать?","Сколько должен длиться ролик?"];
-  const TB=[[.86,.8,.71,.43,.55,.48],[.8,.5,.44],[.77,.6,.63,.41],[.5],[.6,.71]];
+  const TB=[[.86,.8,.71,.43,.48],[.8,.5,.44],[.77,.6,.63,.41],[.5],[.6,.71]];
   let seed=7; const R=()=>(seed=seed*16807%2147483647)/2147483647, pick=a=>a[Math.floor(R()*a.length)];
   const out=[];
   for(let i=0;i<1300;i++){
@@ -289,7 +289,7 @@ function demo(){
     const nx=st===1?addDay(bday(NOW),Math.floor(R()*4)-1):'';
     out.push({inChannel:contact?R()<.74*Math.min(1,q):null,id:i+1,name:pick(NM)+' '+pick(LN),user:'user'+(1000+i),phone:'+7 9•• •••-••-'+String(10+Math.floor(R()*89)),src:s[0],started,reg,contact,opened,admin:false,blocked:false,
       tasks:T,day,idea:day>=1&&R()<.55?pick(ID):'',video:day>=3&&R()<.5?'youtu.be/demo'+i:'',qs:day>=4&&R()<.5?[pick(QU)]:[],letter:day>=3&&R()<.3,
-      remind:T[0][5],channelClick:T[0][0],l1:T[0][1]||T[1][0],l2:T[2][0],live,pass,exp,bought,st,man:st?pick(MAN.slice(1)):'—',note:'',crm:bought,deal:'',
+      remind:T[0][4],channelClick:T[0][0],l1:T[0][1]||T[1][0],l2:T[2][0],live,pass,exp,bought,st,man:st?pick(MAN.slice(1)):'—',note:'',crm:bought,deal:'',
       next:nx,pick:day>=3&&R()<.15,firstSeen,at,opens:1,last,stuckH:Math.round((NOW-last)/36e5)});
   }
   HOURS=Array.from({length:24},(_,h)=>Math.round(400*Math.exp(-((h-15)**2)/30)+20));

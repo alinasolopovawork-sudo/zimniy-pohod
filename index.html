@@ -530,6 +530,19 @@ body.locked{min-height:100vh}
 .mat .hint a{color:var(--yellow)}
 .talk.site .t-lead{max-width:52ch}
 .tips.big li span{font-size:16px;color:#23262d}
+/* описание дней 4 и 5: темы эфира, подарки, часовой пояс */
+.info{display:grid;gap:10px;border-radius:14px;padding:16px 18px;background:var(--snow-fill);border:1px solid var(--snow-line);border-top:3px solid var(--yellow)}
+.info.two{border-top-color:var(--rose)}
+.info h3{margin:0;font-family:var(--mono);font-weight:600;text-transform:uppercase;font-size:clamp(17px,4.6vw,21px);line-height:1.2;text-wrap:balance}
+.info p{margin:0;font-size:16px;line-height:1.5}
+.info ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:16px;line-height:1.45}
+.info ul.dash li{display:flex;gap:8px}
+.info ul.dash li::before{content:"—";color:var(--yellow);flex:none}
+.day-head .intro+.info{margin-top:24px}
+.info.eve{padding-top:0;overflow:hidden}
+.info-pic{height:150px;margin:0 -18px 6px;background:image-set(url("img/fire.webp") type("image/webp"),url("img/fire.jpg") type("image/jpeg")) center 78%/cover no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 45%,transparent 100%)}
+.tzrow{display:grid;gap:8px;justify-items:start}
+.tzout{margin:0;font-size:15px;color:var(--snow-dim)}
 </style>
 </head>
 <body>
@@ -629,10 +642,10 @@ const DAYS=[
   {n:3,key:'nochevka',name:'Ночёвка',icon:'tent',tag:'Время доснять и доделать',
    intro:'Остаёмся здесь на ночь, в палатках. Никуда не спешим: можно пересмотреть черновик свежим взглядом, доснять то, чего не хватает, и перемонтировать. К утру ролик будет готов.'},
   {n:4,key:'koster',name:'У костра',icon:'fire',tag:'Встреча в прямом эфире',
-   intro:'Собираемся у костра. Смотрим ролики друг друга, делимся тем, что получилось и что далось труднее всего. Здесь нет правильных ответов, есть только твоя история.'}
+   intro:'Наступил самый важный день похода — сегодня мы собираемся у костра, чтобы получить самые важные навыки и вдохновение.'}
 ];
 
-const TV=2;   /* версия списка задач; старые отметки по номерам переносим на новые места */
+const TV=3;   /* версия списка задач; старые отметки по номерам переносим на новые места */
 const blank=()=>({me:{name:'',about:'',facts:[],f1:'',f2:'',f3:'',music:[],images:[],cover:''},dna:{colors:[],words:[],style:'',inspire:[],dreams:[]},
   d0:{expect:'',hard:'',pack:{}},d1:{idea:'',show:'',shots:[],refs:[],notes:''},
   d2:{start:'',middle:'',end:'',music:'',check:{},notes:''},d3:{reshoot:[],change:[],check:{},final:'',letter:'',letterTo:'',sealed:''},
@@ -644,11 +657,12 @@ let ADMIN=false;   /* админ (по ответу CHECK_URL) видит всё
 const PREVIEW=/[?&]preview=1/.test(location.search);
 
 /* ---------- storage ---------- */
-const TASK_MOVE=[{0:0,1:2,2:3,4:4,5:5},{0:0,2:1,4:2},{0:0,1:1,3:2,4:3},{},{2:1}];
-function moveTasks(b){ [0,1,2,3,4].forEach(n=>{ const old=b.tasks[n]||{}, nt={}, na={};
-    Object.keys(TASK_MOVE[n]).forEach(i=>{ if(old[i]===true) nt[TASK_MOVE[n][i]]=true; if(b.auto&&b.auto[n+'-'+i]!==undefined) na[n+'-'+TASK_MOVE[n][i]]=b.auto[n+'-'+i]; });
+const TASK_MOVE=[[{0:0,1:2,2:3,4:4,5:5},{0:0,2:1,4:2},{0:0,1:1,3:2,4:3},{},{2:1}],   /* версия 1 → 2 */
+  [{0:0,1:1,2:2,3:3,5:4},null,null,null,null]];                                         /* версия 2 → 3: убрана «Подготовиться к первому уроку» */
+function moveTasks(b,M){ [0,1,2,3,4].forEach(n=>{ if(!M[n]) return; const old=b.tasks[n]||{}, nt={}, na={};
+    Object.keys(M[n]).forEach(i=>{ if(old[i]===true) nt[M[n][i]]=true; if(b.auto&&b.auto[n+'-'+i]!==undefined) na[n+'-'+M[n][i]]=b.auto[n+'-'+i]; });
     b.tasks[n]=nt; if(b.auto){ Object.keys(b.auto).forEach(k=>{ if(k.split('-')[0]==n) delete b.auto[k]; }); Object.assign(b.auto,na); } }); }
-function merge(src){ const b=blank(); Object.keys(b).forEach(k=>{ if(src&&src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])) b[k]=Object.assign(b[k],src[k]); }); [0,1,2,3,4].forEach(i=>{ if(!b.tasks[i]||typeof b.tasks[i]!=='object') b.tasks[i]={}; }); b.tasks=Object.assign({},b.tasks); [0,1,2,3,4].forEach(i=>{ b.tasks[i]=Object.assign({},b.tasks[i]); }); if(src&&Number(src.tv)!==TV) moveTasks(b); b.tv=TV; return b; }
+function merge(src){ const b=blank(); Object.keys(b).forEach(k=>{ if(src&&src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])) b[k]=Object.assign(b[k],src[k]); }); [0,1,2,3,4].forEach(i=>{ if(!b.tasks[i]||typeof b.tasks[i]!=='object') b.tasks[i]={}; }); b.tasks=Object.assign({},b.tasks); [0,1,2,3,4].forEach(i=>{ b.tasks[i]=Object.assign({},b.tasks[i]); }); if(src){ const v=Number(src.tv)||1; if(v<2) moveTasks(b,TASK_MOVE[0]); if(v<3) moveTasks(b,TASK_MOVE[1]); } b.tv=TV; return b; }
 function load(){
   let raw=null;
   try{ raw=localStorage.getItem(STORE); localStorage.setItem(STORE+'-p','1'); localStorage.removeItem(STORE+'-p'); }catch(e){ S.storeErr='blocked'; }
@@ -774,7 +788,6 @@ const TASKS=[
   {t:'Посмотреть Урок 1: съёмка идеи',link:'l1'},
   {t:'Заполнить анкету «Рефлексия о себе»',s:'Имя и три неочевидных факта о себе, которые отражают тебя больше всего.',go:'s-kto'},
   {t:'Собрать свою творческую ДНК',s:'Картинки и музыка, в которых узнаёшь себя: места, где тебе хорошо, любимый свет и цвета, вещи с историей, близкие люди, кадры из фильмов. Плюс свои цвета, стиль и видео, которые мечтаешь снимать.',go:'s-dna'},
-  {t:'Подготовиться к первому уроку',s:'Посмотри свой план на завтра.'},
   {t:'Поставить напоминание об эфире у костра',remind:1,s:'6 декабря, воскресенье'+(LIVE_TIME?', '+LIVE_TXT:'')+'. Здесь мы вместе посмотрим ваши ролики.',live:1}],
  [{t:'Посмотреть свой 1-й урок по съёмке',s:'Про идею и поиск своей интонации.',link:'l1'},
   {t:'Составить список кадров',s:'Что хочется поймать в кадр.',go:'s-kadry'},
@@ -869,7 +882,7 @@ function day0(){
   const colors=(dn.colors.length?'<div class="swatches">'+dn.colors.map((c,i)=>'<div class="sw"><button class="c" type="button" style="background:'+esc(c.hex)+'" data-copy="'+esc(c.hex)+'" aria-label="Скопировать '+esc(c.hex)+'"></button><b>'+esc(c.name||c.hex.toUpperCase())+'</b><button class="x" type="button" data-delcolor="'+i+'">убрать</button></div>').join('')+'</div>':'')
       +'<form class="coloradd" id="colorForm"><input type="color" id="colorIn" value="#9fc3ea" aria-label="Цвет"><input class="inp" id="colorName" placeholder="зимнее небо, тёплый свет" aria-label="Название цвета"><button class="btn sm" type="submit">Добавить</button></form>';
   return '<div class="grid">'+routeBlock()
-    +'<div class="callout"><b>Для тех, кто уже проходил летний мастер-класс</b>Для вас новый урок будет завтра, а пока делайте это же упражнение: оно поможет вам в реализации идеи.</div>'
+    +'<div class="callout"><b>Для тех, кто уже проходил летний мастер-класс</b>Для вас новый урок будет завтра, а пока делайте упражнение про творческое ДНК: оно обязательно понадобится вам для реализации идеи ролика из завтрашнего урока!</div>'
     +'<section class="talk" id="s-kto"><span class="t-part">кто я</span><p class="t-lead">Мы начинаем создавать гениальные вещи, когда познаём свою внутреннюю глубину.</p>'
       +stp('01','Как тебя зовут?','',field('me.name','','имя'))
       +stp('02','Что о тебе знают немногие?','Три неочевидных факта, которые отражают тебя больше всего.','<div class="f">'+facts+'</div>')
@@ -993,6 +1006,25 @@ function renderCover(){
   $('#land').style.display=ph?'none':'';
   const done=Object.keys(D.done).filter(k=>D.done[k]).length;
 }
+/* темы эфира и описание дней 4 и 5 */
+const LIVE_TOPICS=['разбор 6 ошибок, которые ты совершаешь при создании видео','как вырастить блог на кинематографичных видео','что бы я делала, если бы начинала сейчас свой путь в творчестве и блогинге с нуля','онлайн-разборы видео участников','что мешает творческому человеку достичь значимых результатов?','как перестать бояться делиться своим творчеством и вести блог?'];
+const topicsList=()=>'<ul class="dash">'+LIVE_TOPICS.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+function tzText(){ let tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){}
+  return (LIVE_LOCAL?'По твоему времени костёр зажжётся в '+LIVE_LOCAL+'.':'У тебя то же время, что в Берлине.')+(tz?' Твой часовой пояс: '+tz+'.':''); }
+function eveInfo(){
+  return '<div class="info eve"><div class="info-pic" aria-hidden="true"></div><h3>Завтра самая важная часть похода: онлайн-встреча у костра</h3>'
+    +'<p><b>Почему важно быть именно онлайн?</b></p>'
+    +'<p>Ибо это невероятная энергия, когда все собираются вместе онлайн, а ещё только онлайн будет возможность поучаствовать в розыгрыше классных подарков и попасть на бонусные условия на мой большой проект по видео, который длится 3 месяца, которые действуют только для участников похода!</p>'
+    +'<span class="fork-k">Напоминаю темы эфира:</span>'+topicsList()+'</div>';
+}
+function liveInfo(){
+  return '<p class="intro">Костёр зажжётся в '+esc(LIVE_TIME||'назначенное время')+' — постарайся успеть к началу, чтобы провести этот вечер с тысячами других путешественников и получить много энергии!</p>'
+    +(LIVE_AT?'<div class="tzrow"><button class="btn snow" type="button" data-tz="1">Проверить свой часовой пояс</button>'+(S.tz?'<p class="tzout">'+esc(tzText())+'</p>':'')+'</div>':'')
+    +'<div class="info"><span class="fork-k">Темы сегодняшнего эфира:</span>'+topicsList()+'</div>'
+    +'<div class="info two"><span class="fork-k">А ещё сегодня онлайн будет розыгрыш уникальных подарков:</span>'
+    +'<ul class="prizes"><li>🏔️ 2 места на FILM YOUR STORY</li><li>🎙️ микрофон DJI</li><li>📹 камера DJI</li></ul>'
+    +'<p>И будет возможность попасть на большой проект по созданию видео FILM YOUR STORY по бонусным условиям для участников этого похода: на потоке осталось меньше половины мест 💔</p></div>';
+}
 function render(){
   if(ACCESS!==true) return;   /* пока доступ не подтверждён, дни не показываем */
   syncDone(); trackDay();
@@ -1001,7 +1033,7 @@ function render(){
   const d=DAYS[S.day], next=S.day===4?{n:5,name:EXP.name}:DAYS[S.day+1];
   const dd=DATES[d.n], dstr=String(dd.d).padStart(2,'0')+'.'+String(dd.m+1).padStart(2,'0')+'.26';
   const DH_BG={};
-  const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>';
+  const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>'+(S.day===3?eveInfo():S.day===4?liveInfo():'');
   /* день 1: сразу после «день 1 · 02.12» видео урока, потом «Сборы» и объяснение, потом календарь */
   const head=S.day===0
     ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube')+'<div class="day-head">'+ttl+'</div>'
@@ -1040,6 +1072,7 @@ document.addEventListener('click',e=>{
   const ln=t.closest('a[href^="http"]'); if(ln){ const to=trackLinkTo(ln.getAttribute('href')); track('link',{to});
     let hit=false; TASKS.forEach((ts,n)=>ts.forEach((k,i)=>{ if(k.link===to&&!D.tasks[n][i]){ D.tasks[n][i]=true; hit=true; } }));
     if(hit){ persist(); setTimeout(refreshTasks,400); } }
+  if(t.closest('[data-tz]')){ S.tz=!S.tz; render(); return; }
   const rm=t.closest('[data-remind]'); if(rm){ const [c,i]=rm.dataset.remind.split('-').map(Number); addToCal(()=>{ D.tasks[c][i]=true; persist(); render(); toast('Открываю календарь'); }); return; }
   if(t.closest('[data-cal-add]')){ addToCal(()=>{ D.tasks[0][REMIND_I]=true; persist(); render(); toast('Открываю календарь'); }); return; }
   const cl=t.closest('[data-cal]'); if(cl){ S.calSel=Number(cl.dataset.cal); render(); return; }
