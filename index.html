@@ -816,7 +816,7 @@ function autoTasks(){ if(!D.auto||typeof D.auto!=='object') D.auto={}; const got
   return got; }
 function refreshTasks(){ const cv=document.querySelector('.cv-sec'); if(cv&&ACCESS===true&&S.day<5) cv.outerHTML=routeBlock(); renderStops(); }
 const LINK_TXT={channel:'Открыть канал ↗',l1:'Смотреть урок ↗',l1r:'Смотреть урок ↗',l2:'Смотреть урок ↗',live:'Перейти в эфир ↗'};
-const LINK_WAIT={channel:'ссылка появится скоро',l1:'урок можно посмотреть выше',l1r:'урок можно посмотреть выше',l2:'урок появится в день урока',live:'ссылка появится в день эфира'};
+const LINK_WAIT={channel:'ссылка появится скоро',l1:'урок можно посмотреть выше',l1r:'урок можно посмотреть выше',l2:'урок можно посмотреть выше',live:'ссылка появится в тг-канале мастер-класса'};
 const tasksDone=n=>TASKS[n].filter((_,i)=>D.tasks[n]&&D.tasks[n][i]).length;
 function tasksBlock(n){
   const st=D.tasks[n]||{};
@@ -863,7 +863,7 @@ const SUNSET=['s-dna'];
 const card=(icon,title,lead,body)=>'<section class="talk" id="'+(SID[title]||'')+'"><span class="t-part">'+esc(title)+'</span>'+(lead?'<p class="t-lead">'+esc(lead)+'</p>':'')+'<div class="t-plain">'+body+'</div></section>';
 function lessonCard(url,title,note,fire){
   const u=okUrl(url);
-  return '<div class="lesson'+(fire?' fire':'')+'" id="lesson"><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится здесь в день эфира':'Ссылка появится здесь в день урока'))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
+  return '<div class="lesson'+(fire?' fire':'')+'" id="lesson"><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':'Ссылка появится здесь в день урока'))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
 }
 function refsBlock(){
   const R=D.d1.refs;
