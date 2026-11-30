@@ -53,7 +53,10 @@ async function openApp(chat: number, m: Awaited<ReturnType<typeof texts>>) {
 // к нему можно добавить кнопки (ссылка / платформа / канал / аккаунт / скопировать текст),
 // «Разослать всем» — копия сообщения (или альбома) с кнопками уходит всем зарегистрированным через очередь broadcasts.
 const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", ADDBTN = "➕ Добавить кнопку", CLEARBTN = "🗑 Убрать кнопки";
-// Кому отправить: кнопка → аудитория в broadcasts.audience. Старая кнопка SEND — как раньше, зарегистрированным
+// Кому отправить: кнопка → аудитория (broadcast_drafts.audience → broadcasts.audience). Старая кнопка SEND — зарегистрированным.
+// После выбора бот переспрашивает: «Отправить?» — можно подтвердить, добавить кнопку или выбрать других получателей.
+const CONFIRM = "🚀 Да, отправить", REPICK = "↩️ Выбрать других получателей";
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт" };
 const AUD: Record<string, { aud: string; who: string }> = {
   "✅ Всем, кто зашёл в бота": { aud: "all", who: "всем, кто зашёл в бота" },
   "✅ Только зарегистрированным": { aud: "registered", who: "зарегистрированным" },
@@ -113,7 +116,17 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   });
   const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"')
     ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё." : "";
-  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button").eq("tg_id", from.id).maybeSingle();
+  const confirmMenu = (album: boolean, hasButtons = false) => ({
+    keyboard: [[{ text: CONFIRM }], ...(album ? [] : [[{ text: ADDBTN }]]), ...(hasButtons ? [[{ text: CLEARBTN }]] : []), [{ text: REPICK }], [{ text: CANCEL }]],
+    resize_keyboard: true,
+  });
+  const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "") => {
+    const n = await audCount(aud);
+    const nb = (buttons as unknown[] | null | undefined)?.length ?? 0;
+    const warn = aud !== "registered" ? appWarn(buttons as any[]) : "";
+    return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album ? "Альбом уйдёт без кнопок." : "Кнопок нет — можно добавить.")}${warn}`, confirmMenu(album, nb > 0));
+  };
+  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience").eq("tg_id", from.id).maybeSingle();
   const isAlbum = (d?.message_ids?.length ?? 0) > 1;
   const preview = async (buttons: unknown[]) => {
     if (!d) return;
@@ -134,6 +147,20 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (typeof msg.text === "string" && AUD[msg.text]) {
     if (!d) { await reply("Черновика нет. Пришли сообщение, которое нужно разослать."); return; }
     const { aud, who } = AUD[msg.text];
+    if (!(await audCount(aud))) { await reply(`Некому отправить: ${who} — 0 человек. Выбери других получателей.`, menu((d.buttons?.length ?? 0) > 0)); return; }
+    await db.from("broadcast_drafts").update({ audience: aud, awaiting_button: false }).eq("tg_id", from.id);
+    await askConfirm(aud, d.buttons, isAlbum);
+    return;
+  }
+  if (msg.text === REPICK && d) {
+    await db.from("broadcast_drafts").update({ audience: null, awaiting_button: false }).eq("tg_id", from.id);
+    await reply(await counts(), menu((d.buttons?.length ?? 0) > 0));
+    return;
+  }
+  if (msg.text === CONFIRM) {
+    if (!d) { await reply("Черновика нет. Пришли сообщение, которое нужно разослать."); return; }
+    if (!d.audience) { await reply("Сначала выбери, кому отправить.\n\n" + await counts(), menu((d.buttons?.length ?? 0) > 0)); return; }
+    const aud = d.audience, who = WHO[aud];
     const count = await audCount(aud);
     if (!count) { await reply(`Некому отправить: ${who} — 0 человек. Выбери других получателей.`, menu((d.buttons?.length ?? 0) > 0)); return; }
     const { error } = await db.from("broadcasts").insert({
@@ -150,8 +177,8 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   }
   if (msg.text === ADDBTN) {
     if (!d) { await reply("Сначала пришли сообщение для рассылки, потом добавим к нему кнопки."); return; }
-    if (isAlbum) { await reply("К альбому Telegram не даёт прикрепить кнопки. Можно разослать альбом, а следом — отдельное сообщение с текстом и кнопками.", menu(false)); return; }
-    if ((d.buttons?.length ?? 0) >= 8) { await reply("Больше 8 рядов кнопок не получится.", menu(true)); return; }
+    if (isAlbum) { await reply("К альбому Telegram не даёт прикрепить кнопки. Можно разослать альбом, а следом — отдельное сообщение с текстом и кнопками.", d.audience ? confirmMenu(true) : menu(false)); return; }
+    if ((d.buttons?.length ?? 0) >= 8) { await reply("Больше 8 рядов кнопок не получится.", d.audience ? confirmMenu(false, true) : menu(true)); return; }
     await db.from("broadcast_drafts").update({ awaiting_button: true }).eq("tg_id", from.id);
     await reply(BTN_HELP, { keyboard: [[{ text: CANCEL }]], resize_keyboard: true }, true);
     return;
@@ -159,7 +186,8 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (msg.text === CLEARBTN && d) {
     await db.from("broadcast_drafts").update({ buttons: [], awaiting_button: false }).eq("tg_id", from.id);
     await preview([]);
-    await reply("Кнопки убраны.\n\n" + await counts(), menu(false));
+    if (d.audience) await askConfirm(d.audience, [], isAlbum, "Кнопки убраны.\n\n");
+    else await reply("Кнопки убраны.\n\n" + await counts(), menu(false));
     return;
   }
   if (d?.awaiting_button && typeof msg.text === "string") {
@@ -171,7 +199,9 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     const buttons = [...(d.buttons ?? []), row];
     await db.from("broadcast_drafts").update({ buttons, awaiting_button: false }).eq("tg_id", from.id);
     await preview(buttons);
-    const r = await reply("Кнопка добавлена. Можно добавить ещё.\n\n" + await counts() + appWarn(buttons), menu(true));
+    const r = d.audience
+      ? await askConfirm(d.audience, buttons, false, "Кнопка добавлена. Можно добавить ещё.\n\n")
+      : await reply("Кнопка добавлена. Можно добавить ещё.\n\n" + await counts() + appWarn(buttons), menu(true));
     if (!r.ok) console.error(r);
     return;
   }
