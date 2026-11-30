@@ -53,6 +53,13 @@ async function openApp(chat: number, m: Awaited<ReturnType<typeof texts>>) {
 // к нему можно добавить кнопки (ссылка / платформа / канал / аккаунт / скопировать текст),
 // «Разослать всем» — копия сообщения (или альбома) с кнопками уходит всем зарегистрированным через очередь broadcasts.
 const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", ADDBTN = "➕ Добавить кнопку", CLEARBTN = "🗑 Убрать кнопки";
+// Кому отправить: кнопка → аудитория в broadcasts.audience. Старая кнопка SEND — как раньше, зарегистрированным
+const AUD: Record<string, { aud: string; who: string }> = {
+  "✅ Всем, кто зашёл в бота": { aud: "all", who: "всем, кто зашёл в бота" },
+  "✅ Только зарегистрированным": { aud: "registered", who: "зарегистрированным" },
+  "✅ Только без контакта": { aud: "unregistered", who: "тем, кто зашёл, но не оставил контакт" },
+  [SEND]: { aud: "registered", who: "зарегистрированным" },
+};
 const BTN_HELP = [
   "Пришли кнопку одной строкой: <b>Текст — куда ведёт</b>",
   "",
@@ -89,11 +96,23 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const from = msg.from;
   const reply = (text: string, keyboard?: unknown, html = false) =>
     tg("sendMessage", { chat_id: chat, text, ...(html ? { parse_mode: "HTML" } : {}), reply_markup: keyboard ?? { remove_keyboard: true } });
-  const regCount = async () => (await db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false).not("registered_at", "is", null)).count ?? 0;
+  const audCount = async (aud: string) => {
+    let q = db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false);
+    if (aud === "registered") q = q.not("registered_at", "is", null);
+    if (aud === "unregistered") q = q.is("registered_at", null);
+    return (await q).count ?? 0;
+  };
+  const counts = async () => {
+    const [a, r, u] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered")]);
+    return `Кому отправить?\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}`;
+  };
+  const SENDS = Object.keys(AUD).filter((k) => k !== SEND);
   const menu = (hasButtons: boolean) => ({
-    keyboard: [[{ text: SEND }], [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
+    keyboard: [...SENDS.map((t) => [{ text: t }]), [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
     resize_keyboard: true,
   });
+  const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"')
+    ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё." : "";
   const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button").eq("tg_id", from.id).maybeSingle();
   const isAlbum = (d?.message_ids?.length ?? 0) > 1;
   const preview = async (buttons: unknown[]) => {
@@ -112,11 +131,13 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     await reply("Отменено, ничего не отправлено.");
     return;
   }
-  if (msg.text === SEND) {
+  if (typeof msg.text === "string" && AUD[msg.text]) {
     if (!d) { await reply("Черновика нет. Пришли сообщение, которое нужно разослать."); return; }
-    const count = await regCount();
+    const { aud, who } = AUD[msg.text];
+    const count = await audCount(aud);
+    if (!count) { await reply(`Некому отправить: ${who} — 0 человек. Выбери других получателей.`, menu((d.buttons?.length ?? 0) > 0)); return; }
     const { error } = await db.from("broadcasts").insert({
-      send_at: new Date().toISOString(), text: "", audience: "registered",
+      send_at: new Date().toISOString(), text: "", audience: aud,
       copy_chat_id: d.chat_id, copy_message_id: d.message_id,
       copy_message_ids: isAlbum ? d.message_ids : null,
       buttons: !isAlbum && (d.buttons?.length ?? 0) > 0 ? d.buttons : null,
@@ -124,7 +145,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     });
     if (error) { console.error(error); await reply("Не получилось поставить рассылку. Попробуй ещё раз через минуту."); return; }
     await db.from("broadcast_drafts").delete().eq("tg_id", from.id);
-    await reply(`Рассылка запущена: получат ${count} зарегистрированных. Отправка начнётся в течение минуты.`);
+    await reply(`Рассылка запущена: ${who} — ${count} чел. Отправка начнётся в течение минуты.`);
     return;
   }
   if (msg.text === ADDBTN) {
@@ -138,7 +159,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (msg.text === CLEARBTN && d) {
     await db.from("broadcast_drafts").update({ buttons: [], awaiting_button: false }).eq("tg_id", from.id);
     await preview([]);
-    await reply("Кнопки убраны. Отправить?", menu(false));
+    await reply("Кнопки убраны.\n\n" + await counts(), menu(false));
     return;
   }
   if (d?.awaiting_button && typeof msg.text === "string") {
@@ -150,8 +171,13 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     const buttons = [...(d.buttons ?? []), row];
     await db.from("broadcast_drafts").update({ buttons, awaiting_button: false }).eq("tg_id", from.id);
     await preview(buttons);
-    const r = await reply(`Кнопка добавлена. Отправить ${await regCount()} зарегистрированным? Можно добавить ещё кнопку.`, menu(true));
+    const r = await reply("Кнопка добавлена. Можно добавить ещё.\n\n" + await counts() + appWarn(buttons), menu(true));
     if (!r.ok) console.error(r);
+    return;
+  }
+  // Telegram не даёт боту отправить подпись к фото или видео длиннее 1024 знаков — такая рассылка не дойдёт ни до кого
+  if (typeof msg.caption === "string" && msg.caption.length > 1024) {
+    await reply(`Подпись слишком длинная: ${msg.caption.length} знаков, а бот может разослать подпись не длиннее 1024. Такую рассылку Telegram не пропустит.\n\nСократи подпись или пришли картинку отдельно, а текст — следующим сообщением (в тексте можно до 4096 знаков).`);
     return;
   }
   // Новое сообщение — новый черновик. Альбом приходит несколькими сообщениями с одним media_group_id — собираем их вместе
@@ -160,7 +186,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (!first) return;
   await tg("sendMessage", {
     chat_id: chat, reply_to_message_id: msg.message_id,
-    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} получат ${await regCount()} зарегистрированных участниц — ровно в таком виде. Отправить?\n\nМожно добавить кнопки. Если нужно поправить текст — просто пришли новый вариант.`,
+    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} уйдёт ровно в таком виде.\n\n${await counts()}\n\nМожно добавить кнопки. Если нужно поправить текст — просто пришли новый вариант.`,
     reply_markup: menu(false),
   });
 }

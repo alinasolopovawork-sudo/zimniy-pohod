@@ -55,6 +55,7 @@ Deno.serve(async () => {
   while (done < PER_RUN) {
     let q = db.from("participants").select("tg_id").eq("blocked", false).gt("tg_id", cursor).order("tg_id").limit(PAGE);
     if (b.audience === "registered") q = q.not("registered_at", "is", null);
+    if (b.audience === "unregistered") q = q.is("registered_at", null);   // зашли в бота, но не оставили контакт
     const { data: rows } = await q;
     if (!rows?.length) { finished = true; break; }
     for (const r of rows) {
