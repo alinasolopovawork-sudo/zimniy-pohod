@@ -50,7 +50,7 @@ async function send(chat: number, b: any, appUrl: string) {
 }
 
 // Отчёт рассыльщику (тому, кто прислал сообщение боту): одно сообщение с ходом рассылки, которое обновляется, и итог в конце
-const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто не оставил контакт" };
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто не оставил контакт", nochannel: "зарегистрированным, но не в канале" };
 const fmt = (n: number) => n.toLocaleString("ru-RU");
 async function tgCall(method: string, body: unknown) {
   try { return await (await fetch(API + method, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json(); } catch { return { ok: false }; }
@@ -60,6 +60,7 @@ function audQuery(b: any, head = false) {
   q = q.eq("blocked", false);
   if (b.audience === "registered") q = q.not("registered_at", "is", null);
   if (b.audience === "unregistered") q = q.is("registered_at", null);
+  if (b.audience === "nochannel") q = q.not("registered_at", "is", null).eq("in_channel", false);
   return q;
 }
 function progressText(b: any, sent: number, total: number) {

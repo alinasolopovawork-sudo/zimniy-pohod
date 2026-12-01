@@ -66,11 +66,12 @@ const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", 
 // Кому отправить: кнопка → аудитория (broadcast_drafts.audience → broadcasts.audience). Старая кнопка SEND — зарегистрированным.
 // После выбора бот переспрашивает: «Отправить?» — можно подтвердить, добавить кнопку или выбрать других получателей.
 const CONFIRM = "🚀 Да, отправить", REPICK = "↩️ Выбрать других получателей";
-const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт" };
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт", nochannel: "зарегистрированным, но не вступившим в канал" };
 const AUD: Record<string, { aud: string; who: string }> = {
   "✅ Всем, кто зашёл в бота": { aud: "all", who: "всем, кто зашёл в бота" },
   "✅ Только зарегистрированным": { aud: "registered", who: "зарегистрированным" },
   "✅ Только без контакта": { aud: "unregistered", who: "тем, кто зашёл, но не оставил контакт" },
+  "✅ Зарегистрированным, но не в канале": { aud: "nochannel", who: "зарегистрированным, но не вступившим в канал" },
   [SEND]: { aud: "registered", who: "зарегистрированным" },
 };
 const BTN_HELP = [
@@ -116,11 +117,12 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     let q = db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false);
     if (aud === "registered") q = q.not("registered_at", "is", null);
     if (aud === "unregistered") q = q.is("registered_at", null);
+    if (aud === "nochannel") q = q.not("registered_at", "is", null).eq("in_channel", false);
     return (await q).count ?? 0;
   };
   const counts = async () => {
-    const [a, r, u] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered")]);
-    return `Кому отправить?\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}`;
+    const [a, r, u, nc] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered"), audCount("nochannel")]);
+    return `Кому отправить?\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}\n• зарегистрированным, но не в канале — ${nc}`;
   };
   const SENDS = Object.keys(AUD).filter((k) => k !== SEND);
   const menu = (hasButtons: boolean) => ({
@@ -138,7 +140,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "") => {
     const n = await audCount(aud);
     const nb = (buttons as unknown[] | null | undefined)?.length ?? 0;
-    const warn = (aud !== "registered" ? appWarn(buttons as any[]) : "") + contactWarn(aud, buttons as any[]);
+    const warn = (aud === "all" || aud === "unregistered" ? appWarn(buttons as any[]) : "") + contactWarn(aud, buttons as any[]);
     return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album ? "Альбом уйдёт без кнопок." : "Кнопок нет — можно добавить.")}${warn}`, confirmMenu(album, nb > 0));
   };
   const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience").eq("tg_id", from.id).maybeSingle();

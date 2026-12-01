@@ -1,5 +1,5 @@
 // Проверка канала похода: кто из зарегистрированных сейчас в канале.
-// GET ?diag — состояние вебхука и канала; GET ?resync&from=<tg_id> — перепроверить участниц порцией (до 1000 за вызов — больше база за раз не отдаёт).
+// GET ?diag — состояние вебхука и канала; GET ?resync&from=<tg_id>[&who=unreg] — перепроверить участниц (или тех, кто без контакта) порцией (до 1000 за вызов — больше база за раз не отдаёт).
 // Токен бота — секрет TELEGRAM_BOT_TOKEN в Supabase, в коде его нет. Меняет только participants.in_channel.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -37,7 +37,10 @@ Deno.serve(async (req) => {
   if (url.searchParams.has("resync")) {
     if (!ch) return Response.json({ ok: false, error: "канал неизвестен" });
     const from = Number(url.searchParams.get("from") ?? "0") || 0;
-    const { data: rows } = await db.from("participants").select("tg_id,in_channel").not("registered_at", "is", null).gt("tg_id", from).order("tg_id").limit(1000);
+    // who=unreg — проверить тех, кто зашёл в бота, но не оставил контакт; по умолчанию — зарегистрированных
+    let q = db.from("participants").select("tg_id,in_channel");
+    q = url.searchParams.get("who") === "unreg" ? q.is("registered_at", null) : q.not("registered_at", "is", null);
+    const { data: rows } = await q.gt("tg_id", from).order("tg_id").limit(1000);
     let n = 0, inside = 0, changed = 0, errors = 0, last = from;
     const started = Date.now();
     const list = rows ?? [];
