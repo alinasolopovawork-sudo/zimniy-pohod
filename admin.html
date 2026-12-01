@@ -381,9 +381,12 @@ let LF={q:'',temp:'',stage:'',src:'',seg:'',stuckOnly:false,lim:40,man:lsGet('zp
 function empty(){ return N===0?'<section class="card" style="margin-bottom:16px"><h2>Пока пусто</h2><p class="hint" style="margin:0">Участницы появятся здесь, как только нажмут «старт» в боте. Действия в мини-аппе — когда начнут его открывать.</p></section>':''; }
 function kpis(){
   const reg=FUN[1][2], op=FUN[2][2], live=L.filter(p=>p.live).length, hot=L.filter(p=>p.temp==='hot').length, st=SEGS.find(s=>s.id==='stuck').list.length;
+  /* канал: зарегистрированные отдельно от тех, кто нажал «старт», но не дал контакт */
+  const chReg=L.filter(p=>p.contact&&p.inChannel).length, chNo=L.filter(p=>!p.contact&&p.inChannel).length;
   return `<section class="kpis">
    <div class="kpi reg"><b>${fmt(reg)}</b><span>зарегистрировались в боте · сегодня +${fmt(REG_T)}, вчера +${fmt(REG_Y)}${N>reg?` · ещё ${fmt(N-reg)} нажали «старт», но не дали контакт`:""}</span></div>
-   ${CH_KNOWN?`<div class="kpi"><b>${pc(L.filter(p=>p.inChannel).length,reg)}%</b><span>в канале похода · ${fmt(L.filter(p=>p.inChannel).length)}</span></div>`:''}
+   ${CH_KNOWN?`<div class="kpi"><b>${pc(chReg,reg)}%</b><span>в канале похода · ${fmt(chReg)}</span></div>`:''}
+   ${CH_KNOWN&&N>reg?`<div class="kpi"><b>${pc(chNo,N-reg)}%</b><span>без контакта, но в канале · ${fmt(chNo)} из ${fmt(N-reg)}</span></div>`:''}
    <div class="kpi"><b>${pc(op,reg)}%</b><span>открыли мини-апп · ${fmt(op)}</span></div>
    <div class="kpi"><b>${pc(live,reg)}%</b><span>дошли до эфира · ${fmt(live)}</span></div>
    <div class="kpi hot"><b>${fmt(hot)}</b><span>горячих лидов для продаж</span></div>
@@ -496,7 +499,7 @@ function vEfir(){
 }
 function vMarketing(){
   const ts=taskStats(), mx=Math.max(1,...HOURS), ss=srcStats();
-  const clicks=[...(CH_KNOWN?[["Вступили в канал (по данным бота)",L.filter(p=>p.inChannel).length]]:[]),["Открыли ссылку на канал",L.filter(p=>p.channelClick).length],["Урок 1",L.filter(p=>p.l1).length],["Урок 2",L.filter(p=>p.l2).length],["Эфир у костра",L.filter(p=>p.live).length],["Напомнить об эфире",L.filter(p=>p.remind).length],["Запечатали письмо себе",L.filter(p=>p.letter).length],["Узнать про экспедицию",L.filter(p=>p.exp).length]];
+  const clicks=[...(CH_KNOWN?[["Вступили в канал (по данным бота)",L.filter(p=>p.contact&&p.inChannel).length]]:[]),["Открыли ссылку на канал",L.filter(p=>p.channelClick).length],["Урок 1",L.filter(p=>p.l1).length],["Урок 2",L.filter(p=>p.l2).length],["Эфир у костра",L.filter(p=>p.live).length],["Напомнить об эфире",L.filter(p=>p.remind).length],["Запечатали письмо себе",L.filter(p=>p.letter).length],["Узнать про экспедицию",L.filter(p=>p.exp).length]];
   return `<h1>Маркетинг: что работает и где застревают</h1><p class="lead">Откуда приходят люди, какие задачи их останавливают и когда они активны.</p>
   <div class="grid"><section class="card full"><h2>Источники</h2><p class="hint">Метка берётся из ссылки на бота: t.me/alinasolopova_fys_bot?start=reels. Для каждой площадки — своя ссылка, только латиница, цифры, «-» и «_». Проценты — от зарегистрировавшихся.</p>
    <div class="scroll"><table class="stack"><thead><tr><th>Источник</th><th class="num">Нажали старт</th><th class="num">Регистраций</th><th class="num">Открыли</th><th class="num">Дошли до эфира</th><th class="num">Горячих</th><th class="num">Купили</th></tr></thead><tbody>
