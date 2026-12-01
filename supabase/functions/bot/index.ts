@@ -267,6 +267,7 @@ async function onUpdate(u: any) {
   const msg = u.message;
   if (u.my_chat_member && u.my_chat_member.chat?.type === "channel") {
     const st = u.my_chat_member.new_chat_member?.status;
+    await db.from("messages").upsert({ key: "channel_seen", text: `${u.my_chat_member.chat.id} ${st} ${u.my_chat_member.chat.title ?? ""}`, note: "последнее событие от канала про права бота; бот записывает сам" });
     if (st === "administrator") {
       await db.from("messages").upsert({ key: "channel_id", text: String(u.my_chat_member.chat.id), note: "id канала похода; бот записывает сам" });
       await syncChannel(u.my_chat_member.chat.id);
@@ -275,7 +276,8 @@ async function onUpdate(u: any) {
   }
   if (u.chat_member && u.chat_member.chat?.type === "channel") {
     const ch = await channelId();
-    if (ch && u.chat_member.chat.id !== ch) return;
+    // Событие из канала, который не совпадает с записанным: запоминаем его id, чтобы команда могла поправить messages.channel_id
+    if (ch && u.chat_member.chat.id !== ch) { await db.from("messages").upsert({ key: "channel_other", text: `${u.chat_member.chat.id} ${u.chat_member.chat.title ?? ""}`, note: "канал, из которого приходят вступления, но он не записан как канал похода; бот записывает сам" }); return; }
     const userId = u.chat_member.new_chat_member?.user?.id, st = u.chat_member.new_chat_member?.status;
     if (!userId) return;
     const inside = IN.has(st) && u.chat_member.new_chat_member?.is_member !== false;
