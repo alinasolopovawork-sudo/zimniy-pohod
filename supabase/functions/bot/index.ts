@@ -21,6 +21,16 @@ async function texts() {
   return m;
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// С какого момента платформа открыта всем, кто зашёл в бота, даже без контакта (messages.open_all_from, время ISO).
+// До этого момента мини-апп открывается только после «поделиться контактом».
+const openAll = (m: Record<string, { text: string }>) => { const t = Date.parse(m.open_all_from?.text ?? ""); return !!t && Date.now() >= t; };
+// Кнопка «поделиться контактом» в рассылке: Telegram показывает её внизу экрана, вместо клавиатуры, и только одну
+const hasContact = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"request_contact"');
+function markup(buttons: any[] | null | undefined) {
+  if (!buttons?.length) return undefined;
+  if (hasContact(buttons)) { const b = buttons.flat().find((x: any) => x.request_contact); return { keyboard: [[{ text: b.text, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }; }
+  return { inline_keyboard: buttons };
+}
 
 async function openApp(chat: number, m: Awaited<ReturnType<typeof texts>>) {
   const label = m.app_button?.text || "платформа", url = m.app_url?.text;
@@ -72,6 +82,8 @@ const BTN_HELP = [
   "• канал похода — <code>Зайти в канал — канал</code>",
   "• Telegram-аккаунт — <code>Написать Алине — @username</code>",
   "• скопировать текст — <code>Промокод — копировать: WINTER10</code>",
+  "• поделиться контактом — <code>📱 Поделиться контактом — контакт</code>",
+  "   (для тех, кто не оставил контакт: кнопка появится внизу экрана, после нажатия откроется платформа; с другими кнопками её не совместить)",
   "",
   "В текст кнопки можно добавить эмодзи: <code>🏔 Открыть платформу — платформа</code>",
   "Две кнопки в одном ряду — через «|»:",
@@ -86,7 +98,8 @@ function parseButton(part: string, m: Record<string, { text: string }>) {
   const b: Record<string, unknown> = { text };
   const low = target.toLowerCase();
   const app = m.app_url?.text, ch = m.channel_url?.text;
-  if (/^(платформа|мини-?апп|мини апп|приложение)$/.test(low) && app) b.web_app = { url: app };
+  if (/^(контакт|поделиться контактом|регистрация)$/.test(low)) b.request_contact = true;
+  else if (/^(платформа|мини-?апп|мини апп|приложение)$/.test(low) && app) b.web_app = { url: app };
   else if (/^канал$/.test(low) && ch) b.url = ch;
   else if (/^копировать\s*:/.test(low)) { const v = target.replace(/^копировать\s*:\s*/i, "").slice(0, 256); if (!v) return null; b.copy_text = { text: v }; }
   else if (/^@[A-Za-z0-9_]{4,32}$/.test(target)) b.url = "https://t.me/" + target.slice(1);
@@ -114,8 +127,10 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     keyboard: [...SENDS.map((t) => [{ text: t }]), [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
     resize_keyboard: true,
   });
-  const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"')
-    ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё." : "";
+  const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"') && !openAll(m)
+    ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё или с кнопкой «контакт»." : "";
+  const contactWarn = (aud: string, buttons: any[] | null | undefined) => hasContact(buttons) && aud !== "unregistered"
+    ? "\n\n⚠️ Кнопка «поделиться контактом» нужна только тем, кто не оставил контакт. Лучше выбрать «Только без контакта»." : "";
   const confirmMenu = (album: boolean, hasButtons = false) => ({
     keyboard: [[{ text: CONFIRM }], ...(album ? [] : [[{ text: ADDBTN }]]), ...(hasButtons ? [[{ text: CLEARBTN }]] : []), [{ text: REPICK }], [{ text: CANCEL }]],
     resize_keyboard: true,
@@ -123,7 +138,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "") => {
     const n = await audCount(aud);
     const nb = (buttons as unknown[] | null | undefined)?.length ?? 0;
-    const warn = aud !== "registered" ? appWarn(buttons as any[]) : "";
+    const warn = (aud !== "registered" ? appWarn(buttons as any[]) : "") + contactWarn(aud, buttons as any[]);
     return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album ? "Альбом уйдёт без кнопок." : "Кнопок нет — можно добавить.")}${warn}`, confirmMenu(album, nb > 0));
   };
   const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience").eq("tg_id", from.id).maybeSingle();
@@ -131,8 +146,9 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const preview = async (buttons: unknown[]) => {
     if (!d) return;
     await reply("Вот так это увидят участницы 👇");
-    const body: any = { chat_id: chat, from_chat_id: d.chat_id, message_id: d.message_id, ...(buttons.length ? { reply_markup: { inline_keyboard: buttons } } : {}) };
+    const body: any = { chat_id: chat, from_chat_id: d.chat_id, message_id: d.message_id, ...(buttons.length ? { reply_markup: markup(buttons as any[]) } : {}) };
     let r = await tg("copyMessage", body);
+    if (hasContact(buttons as any[])) return;
     if (!r.ok && buttons.length) {
       console.error("preview", r);
       r = await tg("copyMessage", { ...body, reply_markup: { inline_keyboard: (buttons as any[]).map((row) => row.map(({ style: _s, ...b }: any) => b)) } });
@@ -196,7 +212,14 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
       await reply("Не поняла кнопку 🙈 Проверь формат — текст, пробел, тире, пробел, куда ведёт.\n\n" + BTN_HELP, { keyboard: [[{ text: CANCEL }]], resize_keyboard: true }, true);
       return;
     }
-    const buttons = [...(d.buttons ?? []), row];
+    const had = d.buttons ?? [], newContact = hasContact(row);
+    if ((newContact && (row.length > 1 || had.length)) || (!newContact && hasContact(had))) {
+      await db.from("broadcast_drafts").update({ awaiting_button: false }).eq("tg_id", from.id);
+      const why = "Кнопку «поделиться контактом» Telegram показывает отдельно — внизу экрана, вместо клавиатуры. Её нельзя совместить с другими кнопками.\n\nЕсли нужны и ссылки, и контакт — нажми «🗑 Убрать кнопки» и оставь только контакт, а ссылки отправь отдельной рассылкой.";
+      if (d.audience) await askConfirm(d.audience, had, false, why + "\n\n"); else await reply(why + "\n\n" + await counts(), menu(had.length > 0));
+      return;
+    }
+    const buttons = [...had, row];
     await db.from("broadcast_drafts").update({ buttons, awaiting_button: false }).eq("tg_id", from.id);
     await preview(buttons);
     const r = d.audience
@@ -268,6 +291,11 @@ async function onUpdate(u: any) {
   if (!msg || msg.chat?.type !== "private") return;
   const from = msg.from, chat = msg.chat.id;
   const m = await texts();
+  // Платформа открыта всем: один раз ставим кнопку «платформа» в меню бота для всех чатов
+  if (openAll(m) && m.app_url?.text && m.menu_all?.text !== m.open_all_from?.text) {
+    const r = await tg("setChatMenuButton", { menu_button: { type: "web_app", text: m.app_button?.text || "платформа", web_app: { url: m.app_url.text } } });
+    if (r.ok) await db.from("messages").upsert({ key: "menu_all", text: m.open_all_from!.text, note: "кнопка платформы в меню поставлена всем; бот записывает сам" });
+  }
 
   if (msg.contact) {
     if (msg.contact.user_id !== from.id) return;
@@ -349,8 +377,12 @@ async function checkInit(initData: string) {
   const sig = [...await hmac(secret, dcs)].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (!hash || sig !== hash) return { ok: false, registered: false };
   const user = JSON.parse(p.get("user") ?? "{}");
-  const { data } = await db.from("participants").select("registered_at,is_admin").eq("tg_id", user.id).maybeSingle();
-  return { ok: true, registered: !!data?.registered_at, admin: !!data?.is_admin };
+  const [{ data }, { data: oa }] = await Promise.all([
+    db.from("participants").select("registered_at,is_admin").eq("tg_id", user.id).maybeSingle(),
+    db.from("messages").select("text").eq("key", "open_all_from").maybeSingle(),
+  ]);
+  const t = Date.parse(oa?.text ?? "");
+  return { ok: true, registered: !!data?.registered_at, admin: !!data?.is_admin, open: !!t && Date.now() >= t };
 }
 
 Deno.serve(async (req) => {

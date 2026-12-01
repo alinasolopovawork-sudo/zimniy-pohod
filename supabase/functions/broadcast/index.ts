@@ -17,7 +17,11 @@ async function send(chat: number, b: any, appUrl: string) {
   } else if (b.copy_chat_id && b.copy_message_id) {
     method = "copyMessage";
     body = { chat_id: chat, from_chat_id: b.copy_chat_id, message_id: b.copy_message_id };
-    if (Array.isArray(b.buttons) && b.buttons.length) body.reply_markup = { inline_keyboard: b.buttons };
+    if (Array.isArray(b.buttons) && b.buttons.length) {
+      // Кнопка «поделиться контактом» — клавиатура внизу экрана (одна кнопка), остальные — под сообщением
+      const c = b.buttons.flat().find((x: any) => x?.request_contact);
+      body.reply_markup = c ? { keyboard: [[{ text: c.text, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } : { inline_keyboard: b.buttons };
+    }
   } else {
     let markup: unknown = undefined;
     if (b.button_text && b.button_url) {

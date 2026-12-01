@@ -1183,7 +1183,7 @@ function gate(){
   };
   t(); setInterval(t,1000);
 }
-/* Доступ только для зарегистрированных в боте. Команде: ?preview=1 пропускает проверку */
+/* Доступ: зарегистрированным в боте; с момента messages.open_all_from — всем, кто открыл из Telegram. Команде: ?preview=1 пропускает проверку */
 function startApp(){ trackOpen(); if(isLocked()){ if(!$('#gD')) gate(); } else { document.body.classList.remove('locked'); if(autoTasks().length) persist(); fromHash(); } }
 function regScreen(){
   ACCESS=false; document.body.classList.add('locked');
@@ -1206,7 +1206,7 @@ function checkAccess(attempt){
   const ac=window.AbortController?new AbortController():null, tm=setTimeout(()=>{ if(ac) ac.abort(); },attempt?12000:6000);
   fetch(CHECK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:initData}),signal:ac?ac.signal:undefined})
     .then(r=>{ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
-    .then(j=>{ clearTimeout(tm); if(j&&(j.registered===true||j.admin===true)){ ADMIN=j.admin===true; ACCESS=true; startApp(); } else regScreen(); })
+    .then(j=>{ clearTimeout(tm); if(j&&(j.registered===true||j.admin===true||j.open===true)){ ADMIN=j.admin===true; ACCESS=true; startApp(); } else regScreen(); })
     .catch(()=>{ clearTimeout(tm); if(attempt<1) checkAccess(attempt+1); else netScreen(); });
 }
 load(); renderCover(); snowfall();
