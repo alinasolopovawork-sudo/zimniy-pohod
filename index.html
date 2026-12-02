@@ -727,7 +727,8 @@ function trackFlush(){ clearTimeout(tTimer); const init=tInit(); if(!init||ACCES
   try{ fetch(TRACK_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:body,keepalive:true}).catch(()=>{ tLast=''; }); }catch(e){} }
 function trackDay(){ if(S.day!==tDay){ tDay=S.day; track('day',{n:S.day}); } }
 function trackLinkTo(href){ const m=[[CHANNEL_URL,'channel'],[LESSON_1,'l1'],[LESSON_1_REPEAT,'l1r'],[LESSON_2,'l2'],[LIVE_URL,'live'],[EXP_URL,'exp'],[BOT_URL,'bot']].find(x=>x[0]&&href===x[0]); return m?m[1]:'other'; }
-function trackOpen(){ if(tOpened) return; tOpened=true; track('open',{locked:isLocked()}); if(ADMIN&&!document.getElementById('admLink')){ const f=document.querySelector('.foot'); if(f) f.insertAdjacentHTML('beforeend',' · <a id="admLink" href="admin.html" style="color:inherit">админка</a>'); } }
+function admLink(){ if(ADMIN&&!document.getElementById('admLink')){ const f=document.querySelector('.foot'); if(f) f.insertAdjacentHTML('beforeend',' · <a id="admLink" href="admin.html" style="color:inherit">админка</a>'); } }
+function trackOpen(){ if(tOpened) return; tOpened=true; track('open',{locked:isLocked()}); admLink(); }
 /* закрыли мини-апп или свернули: сохраняем недописанное и отправляем аналитику сразу (iPhone не всегда присылает visibilitychange) */
 function flushAll(){ if(tSave){ clearTimeout(tSave); tSave=null; persist(); } trackFlush(); }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushAll(); });
@@ -1230,14 +1231,24 @@ function checkAccess(attempt){
   attempt=attempt||0;
   const initData=TG&&TG.initData;
   if(!initData){ regScreen(); return; }
-  /* пока ждём ответ — то же, что в заглушке: маршрут скрыт */
-  document.body.classList.add('locked');
-  if(isLocked()) gate(); else $('#day').innerHTML='';
-  const ac=window.AbortController?new AbortController():null, tm=setTimeout(()=>{ if(ac) ac.abort(); },attempt?12000:6000);
+  /* после старта (02.12, 08:00 Берлин) платформа открыта всем из Telegram: пускаем сразу, не дожидаясь сервера.
+     Проверка идёт в фоне — только чтобы узнать, админ ли это. Из России без VPN сервер часто недоступен */
+  const early=attempt===0&&Date.now()>=HIKE_START.getTime();
+  if(early){ ACCESS=true; startApp(); }
+  else {
+    /* пока ждём ответ — то же, что в заглушке: маршрут скрыт */
+    document.body.classList.add('locked');
+    if(isLocked()) gate(); else $('#day').innerHTML='';
+  }
+  const ac=window.AbortController?new AbortController():null, tm=setTimeout(()=>{ if(ac) ac.abort(); },attempt?12000:(early?15000:6000));
   fetch(CHECK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:initData}),signal:ac?ac.signal:undefined})
     .then(r=>{ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
-    .then(j=>{ clearTimeout(tm); if(j&&(j.registered===true||j.admin===true||j.open===true)){ ADMIN=j.admin===true; ACCESS=true; startApp(); } else regScreen(); })
-    .catch(()=>{ clearTimeout(tm); if(attempt<1) checkAccess(attempt+1); else netScreen(); });
+    .then(j=>{ clearTimeout(tm);
+      if(early){ if(j&&j.admin===true){ ADMIN=true; admLink(); fromHash(); scheduleOpen(); } return; }
+      if(j&&(j.registered===true||j.admin===true||j.open===true)){ ADMIN=j.admin===true; ACCESS=true; startApp(); } else regScreen(); })
+    .catch(()=>{ clearTimeout(tm); if(early) return;
+      if(Date.now()>=HIKE_START.getTime()){ ACCESS=true; startApp(); return; }
+      if(attempt<1) checkAccess(attempt+1); else netScreen(); });
 }
 load(); renderCover(); snowfall();
 if(PREVIEW||TEST_OPEN===true){ ACCESS=true; startApp(); } else checkAccess();
