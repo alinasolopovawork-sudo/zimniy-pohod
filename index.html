@@ -964,10 +964,10 @@ function day1(){
     +'</div>';
 }
 /* ссылка на материалы к монтажу: в дне 3 («Привал») и в дне 1 под уроком 2 */
-function matBlock(label,cls){
+function matBlock(label,cls,noHint){
   const mu=okUrl(MATERIALS_URL), ch=okUrl(CHANNEL_URL);
   return '<div class="mat'+(cls?' '+cls:'')+'">'+(mu?'<a class="btn fire" href="'+esc(mu)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'<span class="btn off">'+esc(label)+'</span>')
-    +'<p class="hint">Все материалы есть и '+(ch?'<a href="'+esc(ch)+'" target="_blank" rel="noopener noreferrer">в канале</a>':'в канале')+': вдруг тебе там удобнее скачать.</p></div>';
+    +(noHint?'':'<p class="hint">Все материалы есть и '+(ch?'<a href="'+esc(ch)+'" target="_blank" rel="noopener noreferrer">в канале</a>':'в канале')+': вдруг тебе там удобнее скачать.</p>')+'</div>';
 }
 function day2(){
   const mat=matBlock('Ссылка на материалы');
@@ -1057,7 +1057,7 @@ function render(){
   const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>'+(S.day===3?eveInfo():S.day===4?liveInfo():'');
   /* день 1: сразу после «день 1 · 02.12» видео урока, потом «Сборы» и объяснение, потом календарь */
   const head=S.day===0
-    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube',false,false,'','lesson-1')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true,'','lesson-2')+matBlock('Материалы к монтажу','mat-d0')+'<div class="day-head">'+ttl+'</div>'
+    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube',false,false,'','lesson-1')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true,'','lesson-2')+matBlock('Материалы к монтажу','mat-d0',true)+'<div class="day-head">'+ttl+'</div>'
     :'<div class="day-head'+(DH_BG[d.n]?' bg" style="--dh-img:url(\''+DH_BG[d.n]+'\')':'')+'">'+chip+ttl+'</div>';
   $('#day').innerHTML=head
     +[day0,day1,day2,day3,day4][S.day]()
