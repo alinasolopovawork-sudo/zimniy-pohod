@@ -864,9 +864,9 @@ const NIGHT=['s-kto','s-idea','s-struct','s-dosn','s-rolik'];
 const PHOTO={};
 const SUNSET=['s-dna'];
 const card=(icon,title,lead,body)=>'<section class="talk" id="'+(SID[title]||'')+'"><span class="t-part">'+esc(title)+'</span>'+(lead?'<p class="t-lead">'+esc(lead)+'</p>':'')+'<div class="t-plain">'+body+'</div></section>';
-function lessonCard(url,title,note,fire,second){
+function lessonCard(url,title,note,fire,second,waitTxt){
   const u=okUrl(url);
-  return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':'Ссылка появится здесь в день урока'))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+(second?' data-nomark="1"':'')+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
+  return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':(waitTxt||'Ссылка появится здесь в день урока')))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+(second?' data-nomark="1"':'')+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
 }
 function refsBlock(){
   const R=D.d1.refs;
@@ -944,7 +944,7 @@ function day1(){
     +'<svg viewBox="0 0 320 84" aria-hidden="true"><path d="M160 0 C160 30 160 34 160 40 C160 56 70 50 70 76 M160 40 C160 56 250 50 250 76" fill="none" stroke="#efdb55" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/><circle cx="70" cy="78" r="5" fill="#efdb55"/><circle cx="250" cy="78" r="5" fill="#f4b5d4"/></svg>'
     +'<div class="fork-cols"><div class="fork-c"><span class="fork-k">Ты проходишь впервые</span><p>Тебе сегодня смотреть урок не нужно. Переходи к <button class="lnk" type="button" data-go="cal">календарю</button> и съёмке кадров <button class="lnk" type="button" data-day="0">со вчерашнего урока</button>.</p></div>'
     +'<div class="fork-c two"><span class="fork-k">Ты проходишь мастер-класс второй раз</span><p>Тебя ждёт новая идея для воплощения в уроке ниже.</p></div></div></section>';
-  return fork+lessonCard(LESSON_1_REPEAT,'Урок 1: Съёмка. Версия для тех, кто проходит второй раз','Смотри на YouTube')
+  return fork+lessonCard(LESSON_1_REPEAT,'Урок 1: Съёмка. Версия для тех, кто проходит второй раз','Смотри на YouTube',false,false,'Новый урок появится здесь')
     +'<div class="grid">'+routeBlock()
     +card('cam','Кадры, которые я сниму','Список того, что хочется поймать в кадр.',list('d1.shots','руки с кружкой, следы на снегу'))
     +card('star','Референсы *','Ссылки и скриншоты для настроения. * Необязательно.',refsBlock(),true)
