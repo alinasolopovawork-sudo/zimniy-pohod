@@ -531,6 +531,7 @@ body.locked{min-height:100vh}
 .fork-c p{margin:0;font-size:16px;line-height:1.5}
 .mat{display:grid;gap:10px;justify-items:start}
 .mat .hint a{color:var(--yellow)}
+.mat-d0{margin:-14px 0 30px}
 .talk.site .t-lead{max-width:52ch}
 .tips.big li span{font-size:16px;color:#23262d}
 /* описание дней 4 и 5: темы эфира, подарки, часовой пояс */
@@ -962,10 +963,14 @@ function day1(){
     +card('flag','Мысли по дороге','Всё, что приходит в голову после урока.',field('d1.notes','Заметки','',true))
     +'</div>';
 }
-function day2(){
+/* ссылка на материалы к монтажу: в дне 3 («Привал») и в дне 1 под уроком 2 */
+function matBlock(label,cls){
   const mu=okUrl(MATERIALS_URL), ch=okUrl(CHANNEL_URL);
-  const mat='<div class="mat">'+(mu?'<a class="btn fire" href="'+esc(mu)+'" target="_blank" rel="noopener noreferrer">Ссылка на материалы</a>':'<span class="btn off">Ссылка на материалы</span>')
+  return '<div class="mat'+(cls?' '+cls:'')+'">'+(mu?'<a class="btn fire" href="'+esc(mu)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'<span class="btn off">'+esc(label)+'</span>')
     +'<p class="hint">Все материалы есть и '+(ch?'<a href="'+esc(ch)+'" target="_blank" rel="noopener noreferrer">в канале</a>':'в канале')+': вдруг тебе там удобнее скачать.</p></div>';
+}
+function day2(){
+  const mat=matBlock('Ссылка на материалы');
   return lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,false,'','lesson-2')
     +'<div class="grid">'+routeBlock()
     +card('mug','Заметки к монтажу','',field('d2.notes','Заметки','',true)+mat)
@@ -1052,7 +1057,7 @@ function render(){
   const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>'+(S.day===3?eveInfo():S.day===4?liveInfo():'');
   /* день 1: сразу после «день 1 · 02.12» видео урока, потом «Сборы» и объяснение, потом календарь */
   const head=S.day===0
-    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube',false,false,'','lesson-1')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true,'','lesson-2')+'<div class="day-head">'+ttl+'</div>'
+    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube',false,false,'','lesson-1')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true,'','lesson-2')+matBlock('Материалы к монтажу','mat-d0')+'<div class="day-head">'+ttl+'</div>'
     :'<div class="day-head'+(DH_BG[d.n]?' bg" style="--dh-img:url(\''+DH_BG[d.n]+'\')':'')+'">'+chip+ttl+'</div>';
   $('#day').innerHTML=head
     +[day0,day1,day2,day3,day4][S.day]()
