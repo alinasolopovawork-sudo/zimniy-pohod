@@ -573,8 +573,8 @@ body.locked{min-height:100vh}
 <script>
 (function(){
 /* ===== Ссылки на уроки и эфир: вставь сюда, когда будут готовы ===== */
-const LESSON_1='';            // ссылка на YouTube, урок дня 1
-const LESSON_2='';            // ссылка на YouTube, урок дня 2
+const LESSON_1='https://youtu.be/QeuF-6VDZ4g';   // урок по съёмке (день 1)
+const LESSON_2='https://youtu.be/U3L7JlP-rl4';   // урок по монтажу (день 1 под съёмкой и день 3)
 const LESSON_1_REPEAT='';     // ссылка на «Урок 1: Съёмка. Версия для тех, кто проходит второй раз» (день 2)
 const MATERIALS_URL='https://drive.google.com/drive/folders/1c7uckrLyqHia2-Q_4TFqJauyMdSgn3sH?usp=share_link';   // Google Диск с материалами (день 3, «Привал»)
 const LIVE_URL='';            // ссылка на прямой эфир у костра
@@ -864,9 +864,9 @@ const NIGHT=['s-kto','s-idea','s-struct','s-dosn','s-rolik'];
 const PHOTO={};
 const SUNSET=['s-dna'];
 const card=(icon,title,lead,body)=>'<section class="talk" id="'+(SID[title]||'')+'"><span class="t-part">'+esc(title)+'</span>'+(lead?'<p class="t-lead">'+esc(lead)+'</p>':'')+'<div class="t-plain">'+body+'</div></section>';
-function lessonCard(url,title,note,fire){
+function lessonCard(url,title,note,fire,second){
   const u=okUrl(url);
-  return '<div class="lesson'+(fire?' fire':'')+'" id="lesson"><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':'Ссылка появится здесь в день урока'))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
+  return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':'Ссылка появится здесь в день урока'))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+(second?' data-nomark="1"':'')+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
 }
 function refsBlock(){
   const R=D.d1.refs;
@@ -1041,7 +1041,7 @@ function render(){
   const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>'+(S.day===3?eveInfo():S.day===4?liveInfo():'');
   /* день 1: сразу после «день 1 · 02.12» видео урока, потом «Сборы» и объяснение, потом календарь */
   const head=S.day===0
-    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube')+'<div class="day-head">'+ttl+'</div>'
+    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true)+'<div class="day-head">'+ttl+'</div>'
     :'<div class="day-head'+(DH_BG[d.n]?' bg" style="--dh-img:url(\''+DH_BG[d.n]+'\')':'')+'">'+chip+ttl+'</div>';
   $('#day').innerHTML=head
     +[day0,day1,day2,day3,day4][S.day]()
@@ -1074,8 +1074,8 @@ async function addImages(files,target){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const t=e.target;
-  const ln=t.closest('a[href^="http"]'); if(ln){ const to=trackLinkTo(ln.getAttribute('href')); track('link',{to:to==='l1r'?'l1':to});   /* сервер знает только l1: «второй раз» считаем как урок 1 */
-    let hit=false; TASKS.forEach((ts,n)=>ts.forEach((k,i)=>{ if(k.link===to&&!D.tasks[n][i]){ D.tasks[n][i]=true; hit=true; } }));
+  const ln=t.closest('a[href^="http"]'); if(ln){ const nm=ln.hasAttribute('data-nomark'), to=nm?'other':trackLinkTo(ln.getAttribute('href')); track('link',{to:to==='l1r'?'l1':to});   /* сервер знает только l1: «второй раз» считаем как урок 1; урок по монтажу в дне 1 задачу дня 3 не отмечает */
+    let hit=false; if(!nm) TASKS.forEach((ts,n)=>ts.forEach((k,i)=>{ if(k.link===to&&!D.tasks[n][i]){ D.tasks[n][i]=true; hit=true; } }));
     if(hit){ persist(); setTimeout(refreshTasks,400); } }
   if(t.closest('[data-tz]')){ S.tz=!S.tz; render(); return; }
   const rm=t.closest('[data-remind]'); if(rm){ const [c,i]=rm.dataset.remind.split('-').map(Number); addToCal(()=>{ D.tasks[c][i]=true; persist(); render(); toast('Открываю календарь'); }); return; }
