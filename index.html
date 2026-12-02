@@ -593,6 +593,8 @@ const LIVE_TIME='16:00 по Берлину'; // время эфира, напр�
 const LIVE_WHEN='';
 const TEST_OPEN=false;         // ТЕСТ: пока true — мини-апп открыт всем без проверки регистрации и без заглушки до 02.12. Перед запуском поставить false
 const BOT_URL='https://t.me/alinasolopova_fys_bot';  // бот регистрации на мастер-класс
+/* данные Telegram из адреса страницы (#tgWebAppData=…): запасной путь, если скрипт telegram.org не загрузился (бывает в России) */
+const HASH_INIT=(()=>{ try{ return new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')||''; }catch(e){ return ''; } })();
 const CHECK_URL='https://wrhkgedbwgdjzcjtctcy.supabase.co/functions/v1/bot?check';  // проверка, зарегистрирована ли участница
 
 const STORE='creator-room-hike-v1', APP='creator-room-hike';
@@ -718,7 +720,7 @@ let tSave=null; function persistSoon(){ clearTimeout(tSave); tSave=setTimeout(pe
    уходят в функцию hike в Supabase. «Кто я», картинки и письмо себе не отправляются. Данные видны только в админке. */
 const TRACK_URL='https://wrhkgedbwgdjzcjtctcy.supabase.co/functions/v1/hike?track';
 const TQ=[]; let tTimer=null, tLast='', tDay=-2, tOpened=false;
-function tInit(){ const W=window.Telegram&&window.Telegram.WebApp; return (W&&W.initData)||''; }
+function tInit(){ const W=window.Telegram&&window.Telegram.WebApp; return (W&&W.initData)||HASH_INIT||''; }
 function trackSnap(){ return {day:S.day,tasks:D.tasks,done:D.done,idea:String(D.d1.idea||'').slice(0,300),video:String(D.d3.final||'').slice(0,300),
   questions:(D.d4.questions||[]).slice(0,10).map(q=>String(q).slice(0,300)),letter:!!D.d3.sealed,pass:!!(D.exp&&D.exp.claimed)}; }
 function track(type,data){ if(!tInit()) return; TQ.push({type:type,data:data||{},at:new Date().toISOString()}); if(TQ.length>50) TQ.shift(); trackSoon(); }
@@ -1230,8 +1232,9 @@ function netScreen(){
 }
 function checkAccess(attempt){
   attempt=attempt||0;
-  const initData=TG&&TG.initData;
-  if(!initData){ regScreen(); return; }
+  const initData=(TG&&TG.initData)||HASH_INIT;
+  /* после старта платформа открыта всем: без данных Telegram тоже пускаем, иначе — экран регистрации */
+  if(!initData){ if(Date.now()>=HIKE_START.getTime()){ ACCESS=true; startApp(); } else regScreen(); return; }
   /* после старта (02.12, 08:00 Берлин) платформа открыта всем из Telegram: пускаем сразу, не дожидаясь сервера.
      Проверка идёт в фоне — только чтобы узнать, админ ли это. Из России без VPN сервер часто недоступен */
   const early=attempt===0&&Date.now()>=HIKE_START.getTime();
