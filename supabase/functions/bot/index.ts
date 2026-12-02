@@ -21,6 +21,16 @@ async function texts() {
   return m;
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// С какого момента платформа открыта всем, кто зашёл в бота, даже без контакта (messages.open_all_from, время ISO).
+// До этого момента мини-апп открывается только после «поделиться контактом».
+const openAll = (m: Record<string, { text: string }>) => { const t = Date.parse(m.open_all_from?.text ?? ""); return !!t && Date.now() >= t; };
+// Кнопка «поделиться контактом» в рассылке: Telegram показывает её внизу экрана, вместо клавиатуры, и только одну
+const hasContact = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"request_contact"');
+function markup(buttons: any[] | null | undefined) {
+  if (!buttons?.length) return undefined;
+  if (hasContact(buttons)) { const b = buttons.flat().find((x: any) => x.request_contact); return { keyboard: [[{ text: b.text, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }; }
+  return { inline_keyboard: buttons };
+}
 
 async function openApp(chat: number, m: Awaited<ReturnType<typeof texts>>) {
   const label = m.app_button?.text || "платформа", url = m.app_url?.text;
@@ -53,6 +63,17 @@ async function openApp(chat: number, m: Awaited<ReturnType<typeof texts>>) {
 // к нему можно добавить кнопки (ссылка / платформа / канал / аккаунт / скопировать текст),
 // «Разослать всем» — копия сообщения (или альбома) с кнопками уходит всем зарегистрированным через очередь broadcasts.
 const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", ADDBTN = "➕ Добавить кнопку", CLEARBTN = "🗑 Убрать кнопки";
+// Кому отправить: кнопка → аудитория (broadcast_drafts.audience → broadcasts.audience). Старая кнопка SEND — зарегистрированным.
+// После выбора бот переспрашивает: «Отправить?» — можно подтвердить, добавить кнопку или выбрать других получателей.
+const CONFIRM = "🚀 Да, отправить", REPICK = "↩️ Выбрать других получателей";
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт", nochannel: "зарегистрированным, но не вступившим в канал" };
+const AUD: Record<string, { aud: string; who: string }> = {
+  "✅ Всем, кто зашёл в бота": { aud: "all", who: "всем, кто зашёл в бота" },
+  "✅ Только зарегистрированным": { aud: "registered", who: "зарегистрированным" },
+  "✅ Только без контакта": { aud: "unregistered", who: "тем, кто зашёл, но не оставил контакт" },
+  "✅ Зарегистрированным, но не в канале": { aud: "nochannel", who: "зарегистрированным, но не вступившим в канал" },
+  [SEND]: { aud: "registered", who: "зарегистрированным" },
+};
 const BTN_HELP = [
   "Пришли кнопку одной строкой: <b>Текст — куда ведёт</b>",
   "",
@@ -62,6 +83,8 @@ const BTN_HELP = [
   "• канал похода — <code>Зайти в канал — канал</code>",
   "• Telegram-аккаунт — <code>Написать Алине — @username</code>",
   "• скопировать текст — <code>Промокод — копировать: WINTER10</code>",
+  "• поделиться контактом — <code>📱 Поделиться контактом — контакт</code>",
+  "   (для тех, кто не оставил контакт: кнопка появится внизу экрана, после нажатия откроется платформа; с другими кнопками её не совместить)",
   "",
   "В текст кнопки можно добавить эмодзи: <code>🏔 Открыть платформу — платформа</code>",
   "Две кнопки в одном ряду — через «|»:",
@@ -76,7 +99,8 @@ function parseButton(part: string, m: Record<string, { text: string }>) {
   const b: Record<string, unknown> = { text };
   const low = target.toLowerCase();
   const app = m.app_url?.text, ch = m.channel_url?.text;
-  if (/^(платформа|мини-?апп|мини апп|приложение)$/.test(low) && app) b.web_app = { url: app };
+  if (/^(контакт|поделиться контактом|регистрация)$/.test(low)) b.request_contact = true;
+  else if (/^(платформа|мини-?апп|мини апп|приложение)$/.test(low) && app) b.web_app = { url: app };
   else if (/^канал$/.test(low) && ch) b.url = ch;
   else if (/^копировать\s*:/.test(low)) { const v = target.replace(/^копировать\s*:\s*/i, "").slice(0, 256); if (!v) return null; b.copy_text = { text: v }; }
   else if (/^@[A-Za-z0-9_]{4,32}$/.test(target)) b.url = "https://t.me/" + target.slice(1);
@@ -89,18 +113,44 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const from = msg.from;
   const reply = (text: string, keyboard?: unknown, html = false) =>
     tg("sendMessage", { chat_id: chat, text, ...(html ? { parse_mode: "HTML" } : {}), reply_markup: keyboard ?? { remove_keyboard: true } });
-  const regCount = async () => (await db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false).not("registered_at", "is", null)).count ?? 0;
+  const audCount = async (aud: string) => {
+    let q = db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false);
+    if (aud === "registered") q = q.not("registered_at", "is", null);
+    if (aud === "unregistered") q = q.is("registered_at", null);
+    if (aud === "nochannel") q = q.not("registered_at", "is", null).eq("in_channel", false);
+    return (await q).count ?? 0;
+  };
+  const counts = async () => {
+    const [a, r, u, nc] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered"), audCount("nochannel")]);
+    return `Кому отправить?\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}\n• зарегистрированным, но не в канале — ${nc}`;
+  };
+  const SENDS = Object.keys(AUD).filter((k) => k !== SEND);
   const menu = (hasButtons: boolean) => ({
-    keyboard: [[{ text: SEND }], [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
+    keyboard: [...SENDS.map((t) => [{ text: t }]), [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
     resize_keyboard: true,
   });
-  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button").eq("tg_id", from.id).maybeSingle();
+  const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"') && !openAll(m)
+    ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё или с кнопкой «контакт»." : "";
+  const contactWarn = (aud: string, buttons: any[] | null | undefined) => hasContact(buttons) && aud !== "unregistered"
+    ? "\n\n⚠️ Кнопка «поделиться контактом» нужна только тем, кто не оставил контакт. Лучше выбрать «Только без контакта»." : "";
+  const confirmMenu = (album: boolean, hasButtons = false) => ({
+    keyboard: [[{ text: CONFIRM }], ...(album ? [] : [[{ text: ADDBTN }]]), ...(hasButtons ? [[{ text: CLEARBTN }]] : []), [{ text: REPICK }], [{ text: CANCEL }]],
+    resize_keyboard: true,
+  });
+  const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "") => {
+    const n = await audCount(aud);
+    const nb = (buttons as unknown[] | null | undefined)?.length ?? 0;
+    const warn = (aud === "all" || aud === "unregistered" ? appWarn(buttons as any[]) : "") + contactWarn(aud, buttons as any[]);
+    return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album ? "Альбом уйдёт без кнопок." : "Кнопок нет — можно добавить.")}${warn}`, confirmMenu(album, nb > 0));
+  };
+  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience").eq("tg_id", from.id).maybeSingle();
   const isAlbum = (d?.message_ids?.length ?? 0) > 1;
   const preview = async (buttons: unknown[]) => {
     if (!d) return;
     await reply("Вот так это увидят участницы 👇");
-    const body: any = { chat_id: chat, from_chat_id: d.chat_id, message_id: d.message_id, ...(buttons.length ? { reply_markup: { inline_keyboard: buttons } } : {}) };
+    const body: any = { chat_id: chat, from_chat_id: d.chat_id, message_id: d.message_id, ...(buttons.length ? { reply_markup: markup(buttons as any[]) } : {}) };
     let r = await tg("copyMessage", body);
+    if (hasContact(buttons as any[])) return;
     if (!r.ok && buttons.length) {
       console.error("preview", r);
       r = await tg("copyMessage", { ...body, reply_markup: { inline_keyboard: (buttons as any[]).map((row) => row.map(({ style: _s, ...b }: any) => b)) } });
@@ -112,11 +162,27 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     await reply("Отменено, ничего не отправлено.");
     return;
   }
-  if (msg.text === SEND) {
+  if (typeof msg.text === "string" && AUD[msg.text]) {
     if (!d) { await reply("Черновика нет. Пришли сообщение, которое нужно разослать."); return; }
-    const count = await regCount();
+    const { aud, who } = AUD[msg.text];
+    if (!(await audCount(aud))) { await reply(`Некому отправить: ${who} — 0 человек. Выбери других получателей.`, menu((d.buttons?.length ?? 0) > 0)); return; }
+    await db.from("broadcast_drafts").update({ audience: aud, awaiting_button: false }).eq("tg_id", from.id);
+    await askConfirm(aud, d.buttons, isAlbum);
+    return;
+  }
+  if (msg.text === REPICK && d) {
+    await db.from("broadcast_drafts").update({ audience: null, awaiting_button: false }).eq("tg_id", from.id);
+    await reply(await counts(), menu((d.buttons?.length ?? 0) > 0));
+    return;
+  }
+  if (msg.text === CONFIRM) {
+    if (!d) { await reply("Черновика нет. Пришли сообщение, которое нужно разослать."); return; }
+    if (!d.audience) { await reply("Сначала выбери, кому отправить.\n\n" + await counts(), menu((d.buttons?.length ?? 0) > 0)); return; }
+    const aud = d.audience, who = WHO[aud];
+    const count = await audCount(aud);
+    if (!count) { await reply(`Некому отправить: ${who} — 0 человек. Выбери других получателей.`, menu((d.buttons?.length ?? 0) > 0)); return; }
     const { error } = await db.from("broadcasts").insert({
-      send_at: new Date().toISOString(), text: "", audience: "registered",
+      send_at: new Date().toISOString(), text: "", audience: aud,
       copy_chat_id: d.chat_id, copy_message_id: d.message_id,
       copy_message_ids: isAlbum ? d.message_ids : null,
       buttons: !isAlbum && (d.buttons?.length ?? 0) > 0 ? d.buttons : null,
@@ -124,13 +190,13 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     });
     if (error) { console.error(error); await reply("Не получилось поставить рассылку. Попробуй ещё раз через минуту."); return; }
     await db.from("broadcast_drafts").delete().eq("tg_id", from.id);
-    await reply(`Рассылка запущена: получат ${count} зарегистрированных. Отправка начнётся в течение минуты.`);
+    await reply(`Рассылка запущена: ${who} — ${count} чел. Отправка начнётся в течение минуты.`);
     return;
   }
   if (msg.text === ADDBTN) {
     if (!d) { await reply("Сначала пришли сообщение для рассылки, потом добавим к нему кнопки."); return; }
-    if (isAlbum) { await reply("К альбому Telegram не даёт прикрепить кнопки. Можно разослать альбом, а следом — отдельное сообщение с текстом и кнопками.", menu(false)); return; }
-    if ((d.buttons?.length ?? 0) >= 8) { await reply("Больше 8 рядов кнопок не получится.", menu(true)); return; }
+    if (isAlbum) { await reply("К альбому Telegram не даёт прикрепить кнопки. Можно разослать альбом, а следом — отдельное сообщение с текстом и кнопками.", d.audience ? confirmMenu(true) : menu(false)); return; }
+    if ((d.buttons?.length ?? 0) >= 8) { await reply("Больше 8 рядов кнопок не получится.", d.audience ? confirmMenu(false, true) : menu(true)); return; }
     await db.from("broadcast_drafts").update({ awaiting_button: true }).eq("tg_id", from.id);
     await reply(BTN_HELP, { keyboard: [[{ text: CANCEL }]], resize_keyboard: true }, true);
     return;
@@ -138,7 +204,8 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (msg.text === CLEARBTN && d) {
     await db.from("broadcast_drafts").update({ buttons: [], awaiting_button: false }).eq("tg_id", from.id);
     await preview([]);
-    await reply("Кнопки убраны. Отправить?", menu(false));
+    if (d.audience) await askConfirm(d.audience, [], isAlbum, "Кнопки убраны.\n\n");
+    else await reply("Кнопки убраны.\n\n" + await counts(), menu(false));
     return;
   }
   if (d?.awaiting_button && typeof msg.text === "string") {
@@ -147,11 +214,25 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
       await reply("Не поняла кнопку 🙈 Проверь формат — текст, пробел, тире, пробел, куда ведёт.\n\n" + BTN_HELP, { keyboard: [[{ text: CANCEL }]], resize_keyboard: true }, true);
       return;
     }
-    const buttons = [...(d.buttons ?? []), row];
+    const had = d.buttons ?? [], newContact = hasContact(row);
+    if ((newContact && (row.length > 1 || had.length)) || (!newContact && hasContact(had))) {
+      await db.from("broadcast_drafts").update({ awaiting_button: false }).eq("tg_id", from.id);
+      const why = "Кнопку «поделиться контактом» Telegram показывает отдельно — внизу экрана, вместо клавиатуры. Её нельзя совместить с другими кнопками.\n\nЕсли нужны и ссылки, и контакт — нажми «🗑 Убрать кнопки» и оставь только контакт, а ссылки отправь отдельной рассылкой.";
+      if (d.audience) await askConfirm(d.audience, had, false, why + "\n\n"); else await reply(why + "\n\n" + await counts(), menu(had.length > 0));
+      return;
+    }
+    const buttons = [...had, row];
     await db.from("broadcast_drafts").update({ buttons, awaiting_button: false }).eq("tg_id", from.id);
     await preview(buttons);
-    const r = await reply(`Кнопка добавлена. Отправить ${await regCount()} зарегистрированным? Можно добавить ещё кнопку.`, menu(true));
+    const r = d.audience
+      ? await askConfirm(d.audience, buttons, false, "Кнопка добавлена. Можно добавить ещё.\n\n")
+      : await reply("Кнопка добавлена. Можно добавить ещё.\n\n" + await counts() + appWarn(buttons), menu(true));
     if (!r.ok) console.error(r);
+    return;
+  }
+  // Telegram не даёт боту отправить подпись к фото или видео длиннее 1024 знаков — такая рассылка не дойдёт ни до кого
+  if (typeof msg.caption === "string" && msg.caption.length > 1024) {
+    await reply(`Подпись слишком длинная: ${msg.caption.length} знаков, а бот может разослать подпись не длиннее 1024. Такую рассылку Telegram не пропустит.\n\nСократи подпись или пришли картинку отдельно, а текст — следующим сообщением (в тексте можно до 4096 знаков).`);
     return;
   }
   // Новое сообщение — новый черновик. Альбом приходит несколькими сообщениями с одним media_group_id — собираем их вместе
@@ -160,7 +241,7 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   if (!first) return;
   await tg("sendMessage", {
     chat_id: chat, reply_to_message_id: msg.message_id,
-    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} получат ${await regCount()} зарегистрированных участниц — ровно в таком виде. Отправить?\n\nМожно добавить кнопки. Если нужно поправить текст — просто пришли новый вариант.`,
+    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} уйдёт ровно в таком виде.\n\n${await counts()}\n\nМожно добавить кнопки. Если нужно поправить текст — просто пришли новый вариант.`,
     reply_markup: menu(false),
   });
 }
@@ -188,6 +269,7 @@ async function onUpdate(u: any) {
   const msg = u.message;
   if (u.my_chat_member && u.my_chat_member.chat?.type === "channel") {
     const st = u.my_chat_member.new_chat_member?.status;
+    await db.from("messages").upsert({ key: "channel_seen", text: `${u.my_chat_member.chat.id} ${st} ${u.my_chat_member.chat.title ?? ""}`, note: "последнее событие от канала про права бота; бот записывает сам" });
     if (st === "administrator") {
       await db.from("messages").upsert({ key: "channel_id", text: String(u.my_chat_member.chat.id), note: "id канала похода; бот записывает сам" });
       await syncChannel(u.my_chat_member.chat.id);
@@ -196,7 +278,8 @@ async function onUpdate(u: any) {
   }
   if (u.chat_member && u.chat_member.chat?.type === "channel") {
     const ch = await channelId();
-    if (ch && u.chat_member.chat.id !== ch) return;
+    // Событие из канала, который не совпадает с записанным: запоминаем его id, чтобы команда могла поправить messages.channel_id
+    if (ch && u.chat_member.chat.id !== ch) { await db.from("messages").upsert({ key: "channel_other", text: `${u.chat_member.chat.id} ${u.chat_member.chat.title ?? ""}`, note: "канал, из которого приходят вступления, но он не записан как канал похода; бот записывает сам" }); return; }
     const userId = u.chat_member.new_chat_member?.user?.id, st = u.chat_member.new_chat_member?.status;
     if (!userId) return;
     const inside = IN.has(st) && u.chat_member.new_chat_member?.is_member !== false;
@@ -212,6 +295,11 @@ async function onUpdate(u: any) {
   if (!msg || msg.chat?.type !== "private") return;
   const from = msg.from, chat = msg.chat.id;
   const m = await texts();
+  // Платформа открыта всем: один раз ставим кнопку «платформа» в меню бота для всех чатов
+  if (openAll(m) && m.app_url?.text && m.menu_all?.text !== m.open_all_from?.text) {
+    const r = await tg("setChatMenuButton", { menu_button: { type: "web_app", text: m.app_button?.text || "платформа", web_app: { url: m.app_url.text } } });
+    if (r.ok) await db.from("messages").upsert({ key: "menu_all", text: m.open_all_from!.text, note: "кнопка платформы в меню поставлена всем; бот записывает сам" });
+  }
 
   if (msg.contact) {
     if (msg.contact.user_id !== from.id) return;
@@ -293,8 +381,12 @@ async function checkInit(initData: string) {
   const sig = [...await hmac(secret, dcs)].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (!hash || sig !== hash) return { ok: false, registered: false };
   const user = JSON.parse(p.get("user") ?? "{}");
-  const { data } = await db.from("participants").select("registered_at,is_admin").eq("tg_id", user.id).maybeSingle();
-  return { ok: true, registered: !!data?.registered_at, admin: !!data?.is_admin };
+  const [{ data }, { data: oa }] = await Promise.all([
+    db.from("participants").select("registered_at,is_admin").eq("tg_id", user.id).maybeSingle(),
+    db.from("messages").select("text").eq("key", "open_all_from").maybeSingle(),
+  ]);
+  const t = Date.parse(oa?.text ?? "");
+  return { ok: true, registered: !!data?.registered_at, admin: !!data?.is_admin, open: !!t && Date.now() >= t };
 }
 
 Deno.serve(async (req) => {
