@@ -8,7 +8,7 @@ const API = `https://api.telegram.org/bot${TOKEN}/`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Отправляем пачками по RATE сообщений одновременно, не чаще одной пачки в секунду: это ~25 сообщений в секунду, Telegram разрешает ботам до ~30.
 // Один запуск работает не дольше RUN_MS (сервер обрывает запуск через ~150 секунд), потом продолжает следующий запуск из расписания.
-const RATE = 25, RUN_MS = 100000, PAGE = 200;
+const RATE = 25, RUN_MS = 100000, PAGE = 100;
 
 async function send(chat: number, b: any, appUrl: string) {
   let method: string, body: any;
@@ -97,17 +97,20 @@ Deno.serve(async () => {
     const { data: rows } = await audQuery(b).gt("tg_id", cursor).order("tg_id").limit(PAGE);
     if (!rows?.length) { finished = true; break; }
     let stopped = false;
+    // Новая пачка уходит каждую секунду, не дожидаясь ответа Telegram на предыдущую; в конце страницы ждём все ответы
+    const pending: Promise<void>[] = [], blockedIds: number[] = [];
     for (let i = 0; i < rows.length; i += RATE) {
       if (Date.now() - started >= RUN_MS) { stopped = true; break; }
       const t0 = Date.now();
       const part = rows.slice(i, i + RATE);
-      const res = await Promise.all(part.map((r) => send(r.tg_id, b, appUrl)));
-      const blockedIds: number[] = [];
-      res.forEach((x, k) => { if (x === "ok") count++; else if (x === "blocked") { blockedN++; blockedIds.push(part[k].tg_id); } else failN++; });
-      if (blockedIds.length) await db.from("participants").update({ blocked: true }).in("tg_id", blockedIds);
+      pending.push(Promise.all(part.map((r) => send(r.tg_id, b, appUrl))).then((res) => {
+        res.forEach((x, k) => { if (x === "ok") count++; else if (x === "blocked") { blockedN++; blockedIds.push(part[k].tg_id); } else failN++; });
+      }));
       cursor = part[part.length - 1].tg_id;
-      const dt = Date.now() - t0; if (dt < 1050) await sleep(1050 - dt);
+      const dt = Date.now() - t0; if (dt < 1000) await sleep(1000 - dt);
     }
+    await Promise.all(pending);
+    if (blockedIds.length) await db.from("participants").update({ blocked: true }).in("tg_id", blockedIds);
     await db.from("broadcasts").update({ cursor_tg_id: cursor, sent_count: count, blocked_count: blockedN, fail_count: failN, locked_until: new Date(Date.now() + 180000).toISOString() }).eq("id", b.id);
     if (reportChat && reportMsg) await tgCall("editMessageText", { chat_id: reportChat, message_id: reportMsg, text: progressText(b, count, Math.max(total, count)) });
     if (stopped) break;
