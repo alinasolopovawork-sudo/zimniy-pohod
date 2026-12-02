@@ -546,6 +546,14 @@ body.locked{min-height:100vh}
 .info-pic{height:150px;margin:0 -18px 6px;background:image-set(url("img/fire.webp") type("image/webp"),url("img/fire.jpg") type("image/jpeg")) center 78%/cover no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 45%,transparent 100%)}
 .tzrow{display:grid;gap:8px;justify-items:start}
 .tzout{margin:0;font-size:15px;color:var(--snow-dim)}
+/* урок с обложкой: картинка-ссылка с кнопкой play, под ней кнопка */
+.lesson.lc{grid-template-columns:minmax(0,1fr);gap:12px;padding:10px;align-items:stretch}
+.lcover{position:relative;display:block;border-radius:10px;overflow:hidden;aspect-ratio:16/9;background:var(--night-2);-webkit-tap-highlight-color:transparent}
+.lcover picture,.lcover img{display:block;width:100%;height:100%;object-fit:cover}
+.lesson .lplay{position:absolute;right:12px;bottom:12px;z-index:1;width:46px;height:46px;border-radius:50%;background:rgba(244,247,251,.95);color:var(--ink);display:grid;place-items:center;box-shadow:0 6px 22px rgba(0,0,0,.45);transition:transform .15s}
+.lplay svg{width:18px;height:18px;margin-left:2px}
+.lcover:active .lplay{transform:scale(.94)}
+.lesson.lc .btn{grid-column:auto;justify-content:center;width:100%}
 </style>
 </head>
 <body>
@@ -864,9 +872,12 @@ const NIGHT=['s-kto','s-idea','s-struct','s-dosn','s-rolik'];
 const PHOTO={};
 const SUNSET=['s-dna'];
 const card=(icon,title,lead,body)=>'<section class="talk" id="'+(SID[title]||'')+'"><span class="t-part">'+esc(title)+'</span>'+(lead?'<p class="t-lead">'+esc(lead)+'</p>':'')+'<div class="t-plain">'+body+'</div></section>';
-function lessonCard(url,title,note,fire,second,waitTxt){
-  const u=okUrl(url);
-  return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':(waitTxt||'Ссылка появится здесь в день урока')))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+(second?' data-nomark="1"':'')+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
+function lessonCard(url,title,note,fire,second,waitTxt,img){
+  const u=okUrl(url), nm=second?' data-nomark="1"':'';
+  /* с обложкой: картинка-ссылка с кнопкой «play», под ней кнопка */
+  if(u&&img&&!fire) return '<div class="lesson lc"'+(second?'':' id="lesson"')+'><a class="lcover" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(title)+'"'+nm+'><picture><source srcset="img/'+img+'.webp" type="image/webp"><img src="img/'+img+'.jpg" alt="'+esc(title)+'" width="960" height="540" loading="lazy"></picture><span class="lplay">'+I.play+'</span></a>'
+    +'<a class="btn snow" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+nm+'>Смотреть урок ↗</a></div>';
+  return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':(waitTxt||'Ссылка появится здесь в день урока')))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+nm+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
 }
 function refsBlock(){
   const R=D.d1.refs;
@@ -955,7 +966,7 @@ function day2(){
   const mu=okUrl(MATERIALS_URL), ch=okUrl(CHANNEL_URL);
   const mat='<div class="mat">'+(mu?'<a class="btn fire" href="'+esc(mu)+'" target="_blank" rel="noopener noreferrer">Ссылка на материалы</a>':'<span class="btn off">Ссылка на материалы</span>')
     +'<p class="hint">Все материалы есть и '+(ch?'<a href="'+esc(ch)+'" target="_blank" rel="noopener noreferrer">в канале</a>':'в канале')+': вдруг тебе там удобнее скачать.</p></div>';
-  return lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube')
+  return lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,false,'','lesson-2')
     +'<div class="grid">'+routeBlock()
     +card('mug','Заметки к монтажу','',field('d2.notes','Заметки','',true)+mat)
     +'</div>';
@@ -1041,7 +1052,7 @@ function render(){
   const chip='<span class="k">день '+(d.n+1)+' · '+dstr.slice(0,5)+'</span>', ttl='<h2>'+esc(d.name)+'</h2><p class="intro">'+esc(d.intro)+'</p>'+(S.day===3?eveInfo():S.day===4?liveInfo():'');
   /* день 1: сразу после «день 1 · 02.12» видео урока, потом «Сборы» и объяснение, потом календарь */
   const head=S.day===0
-    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true)+'<div class="day-head">'+ttl+'</div>'
+    ?'<div class="day-head kicker">'+chip+'</div>'+lessonCard(LESSON_1,'Урок 1: съёмка идеи','Смотри на YouTube',false,false,'','lesson-1')+lessonCard(LESSON_2,'Урок 2. Монтаж','Смотри на YouTube',false,true,'','lesson-2')+'<div class="day-head">'+ttl+'</div>'
     :'<div class="day-head'+(DH_BG[d.n]?' bg" style="--dh-img:url(\''+DH_BG[d.n]+'\')':'')+'">'+chip+ttl+'</div>';
   $('#day').innerHTML=head
     +[day0,day1,day2,day3,day4][S.day]()
