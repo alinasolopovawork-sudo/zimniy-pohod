@@ -6,8 +6,9 @@ const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const API = `https://api.telegram.org/bot${TOKEN}/`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-// За один запуск — не больше 600 сообщений (около 90 секунд): сервер обрывает запуск через ~150 секунд. Следующая порция — через минуту.
-const PER_RUN = 600, PAGE = 100;
+// Отправляем пачками по RATE сообщений одновременно, не чаще одной пачки в секунду: это ~25 сообщений в секунду, Telegram разрешает ботам до ~30.
+// Один запуск работает не дольше RUN_MS (сервер обрывает запуск через ~150 секунд), потом продолжает следующий запуск из расписания.
+const RATE = 25, RUN_MS = 100000, PAGE = 200;
 
 async function send(chat: number, b: any, appUrl: string) {
   let method: string, body: any;
@@ -75,7 +76,8 @@ Deno.serve(async () => {
   if (!b) return Response.json({ sent: 0 });
   const { data: app } = await db.from("messages").select("text").eq("key", "app_url").maybeSingle();
   const appUrl = app?.text || "https://alinasolopovawork-sudo.github.io/zimniy-pohod/";
-  let cursor = b.cursor_tg_id, count = b.sent_count, done = 0, finished = false;
+  let cursor = b.cursor_tg_id, count = b.sent_count, finished = false;
+  const started = Date.now();
   let blockedN = b.blocked_count ?? 0, failN = b.fail_count ?? 0;
   // Сколько всего получателей — считаем один раз, в начале рассылки
   let total: number = b.total ?? 0;
@@ -91,19 +93,24 @@ Deno.serve(async () => {
     const r = await tgCall("sendMessage", { chat_id: reportChat, text: progressText(b, count, total) });
     if (r.ok) { reportMsg = r.result.message_id; await db.from("broadcasts").update({ report_msg: reportMsg }).eq("id", b.id); }
   }
-  while (done < PER_RUN) {
+  while (Date.now() - started < RUN_MS) {
     const { data: rows } = await audQuery(b).gt("tg_id", cursor).order("tg_id").limit(PAGE);
     if (!rows?.length) { finished = true; break; }
-    for (const r of rows) {
-      const res = await send(r.tg_id, b, appUrl);
-      if (res === "ok") count++;
-      if (res === "blocked") { blockedN++; await db.from("participants").update({ blocked: true }).eq("tg_id", r.tg_id); }
-      if (res === "fail") failN++;
-      cursor = r.tg_id; done++;
-      await sleep(40);
+    let stopped = false;
+    for (let i = 0; i < rows.length; i += RATE) {
+      if (Date.now() - started >= RUN_MS) { stopped = true; break; }
+      const t0 = Date.now();
+      const part = rows.slice(i, i + RATE);
+      const res = await Promise.all(part.map((r) => send(r.tg_id, b, appUrl)));
+      const blockedIds: number[] = [];
+      res.forEach((x, k) => { if (x === "ok") count++; else if (x === "blocked") { blockedN++; blockedIds.push(part[k].tg_id); } else failN++; });
+      if (blockedIds.length) await db.from("participants").update({ blocked: true }).in("tg_id", blockedIds);
+      cursor = part[part.length - 1].tg_id;
+      const dt = Date.now() - t0; if (dt < 1050) await sleep(1050 - dt);
     }
     await db.from("broadcasts").update({ cursor_tg_id: cursor, sent_count: count, blocked_count: blockedN, fail_count: failN, locked_until: new Date(Date.now() + 180000).toISOString() }).eq("id", b.id);
     if (reportChat && reportMsg) await tgCall("editMessageText", { chat_id: reportChat, message_id: reportMsg, text: progressText(b, count, Math.max(total, count)) });
+    if (stopped) break;
     if (rows.length < PAGE) { finished = true; break; }
   }
   await db.from("broadcasts").update({ cursor_tg_id: cursor, sent_count: count, blocked_count: blockedN, fail_count: failN, status: finished ? "done" : "sending", locked_until: null }).eq("id", b.id);
