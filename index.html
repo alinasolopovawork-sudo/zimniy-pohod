@@ -960,7 +960,7 @@ function day1(){
     +'<svg viewBox="0 0 320 84" aria-hidden="true"><path d="M160 0 C160 30 160 34 160 40 C160 56 70 50 70 76 M160 40 C160 56 250 50 250 76" fill="none" stroke="#efdb55" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/><circle cx="70" cy="78" r="5" fill="#efdb55"/><circle cx="250" cy="78" r="5" fill="#f4b5d4"/></svg>'
     +'<div class="fork-cols"><div class="fork-c"><span class="fork-k">Ты проходишь впервые</span><p>Тебе сегодня смотреть урок не нужно. Переходи к <button class="lnk" type="button" data-go="cal">календарю</button> и съёмке кадров <button class="lnk" type="button" data-day="0">со вчерашнего урока</button>.</p></div>'
     +'<div class="fork-c two"><span class="fork-k">Ты проходишь мастер-класс второй раз</span><p>Тебя ждёт новая идея для воплощения в уроке ниже.</p></div></div></section>';
-  return fork+lessonCard(LESSON_1_REPEAT,'Урок 1: Съёмка. Версия для тех, кто проходит второй раз','Смотри на YouTube',false,false,'Новый урок появится здесь')+matBlock('Материалы к уроку','mat-d0',true,MATERIALS_REPEAT_URL)
+  return fork+lessonCard(LESSON_1_REPEAT,'Урок 1: Съёмка. Версия для тех, кто проходит второй раз','Смотри на YouTube',false,false,'Новый урок появится здесь','lesson-3')+matBlock('Материалы к уроку','mat-d0',true,MATERIALS_REPEAT_URL)
     +'<div class="grid">'+routeBlock()
     +card('cam','Кадры, которые я сниму','Список того, что хочется поймать в кадр.',list('d1.shots','руки с кружкой, следы на снегу'))
     +card('star','Референсы *','Ссылки и скриншоты для настроения. * Необязательно.',refsBlock(),true)
