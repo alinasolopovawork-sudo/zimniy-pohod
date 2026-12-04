@@ -51,13 +51,14 @@ async function send(chat: number, b: any, appUrl: string) {
 }
 
 // Отчёт рассыльщику (тому, кто прислал сообщение боту): одно сообщение с ходом рассылки, которое обновляется, и итог в конце
-const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто не оставил контакт", nochannel: "зарегистрированным, но не в канале" };
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто не оставил контакт", nochannel: "зарегистрированным, но не в канале", dec5: "тем, кто не смотрел уроки или не заходил на платформу 2 дня" };
 const fmt = (n: number) => n.toLocaleString("ru-RU");
 async function tgCall(method: string, body: unknown) {
   try { return await (await fetch(API + method, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json(); } catch { return { ok: false }; }
 }
 function audQuery(b: any, head = false) {
-  let q = head ? db.from("participants").select("tg_id", { count: "exact", head: true }) : db.from("participants").select("tg_id");
+  const src = b.audience === "dec5" ? "aud_dec5" : "participants";  // aud_dec5 — представление: не смотрели уроки или не заходили 2 дня
+  let q = head ? db.from(src).select("tg_id", { count: "exact", head: true }) : db.from(src).select("tg_id");
   q = q.eq("blocked", false);
   if (b.audience === "registered") q = q.not("registered_at", "is", null);
   if (b.audience === "unregistered") q = q.is("registered_at", null);

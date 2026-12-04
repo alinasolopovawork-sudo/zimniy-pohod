@@ -66,8 +66,10 @@ const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", 
 // Кому отправить: кнопка → аудитория (broadcast_drafts.audience → broadcasts.audience). Старая кнопка SEND — зарегистрированным.
 // После выбора бот переспрашивает: «Отправить?» — можно подтвердить, добавить кнопку или выбрать других получателей.
 const CONFIRM = "🚀 Да, отправить", REPICK = "↩️ Выбрать других получателей";
-const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт", nochannel: "зарегистрированным, но не вступившим в канал" };
+const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт", nochannel: "зарегистрированным, но не вступившим в канал", dec5: "тем, кто не смотрел уроки или не заходил на платформу 2 дня" };
 const AUD: Record<string, { aud: string; who: string }> = {
+  // сегмент из представления aud_dec5: не нажимали «Смотреть урок» ИЛИ не заходили на платформу 2 дня (или ни разу)
+  "📅 Рассылка 5 декабря": { aud: "dec5", who: "тем, кто не смотрел уроки или не заходил на платформу 2 дня" },
   "✅ Всем, кто зашёл в бота": { aud: "all", who: "всем, кто зашёл в бота" },
   "✅ Только зарегистрированным": { aud: "registered", who: "зарегистрированным" },
   "✅ Только без контакта": { aud: "unregistered", who: "тем, кто зашёл, но не оставил контакт" },
@@ -114,15 +116,15 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
   const reply = (text: string, keyboard?: unknown, html = false) =>
     tg("sendMessage", { chat_id: chat, text, ...(html ? { parse_mode: "HTML" } : {}), reply_markup: keyboard ?? { remove_keyboard: true } });
   const audCount = async (aud: string) => {
-    let q = db.from("participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false);
+    let q = db.from(aud === "dec5" ? "aud_dec5" : "participants").select("tg_id", { count: "exact", head: true }).eq("blocked", false);
     if (aud === "registered") q = q.not("registered_at", "is", null);
     if (aud === "unregistered") q = q.is("registered_at", null);
     if (aud === "nochannel") q = q.not("registered_at", "is", null).eq("in_channel", false);
     return (await q).count ?? 0;
   };
   const counts = async () => {
-    const [a, r, u, nc] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered"), audCount("nochannel")]);
-    return `Кому отправить?\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}\n• зарегистрированным, но не в канале — ${nc}`;
+    const [a, r, u, nc, d5] = await Promise.all([audCount("all"), audCount("registered"), audCount("unregistered"), audCount("nochannel"), audCount("dec5")]);
+    return `Кому отправить?\n• 📅 рассылка 5 декабря (не смотрели уроки или не заходили 2 дня) — ${d5}\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}\n• зарегистрированным, но не в канале — ${nc}`;
   };
   const SENDS = Object.keys(AUD).filter((k) => k !== SEND);
   const menu = (hasButtons: boolean) => ({
