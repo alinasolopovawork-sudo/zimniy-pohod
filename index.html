@@ -8,7 +8,7 @@
 <title>Зимний поход</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=PT+Mono&display=swap">
 <style>
 /* Layout: a winter hike in five stops. Night-mountain cover with falling snow, then the route (день 0 сборы → 1 в путь → 2 привал → 3 ночёвка → 4 у костра) as the navigation. Each day: a short poetic intro, the lesson or live card, then cream "paper" blocks the student fills in. Single theme by design: deep winter night, snow white, warm firelight. */
 :root{
@@ -355,22 +355,25 @@ main.wrap{padding-block:34px 40px}
 .stop.exp[aria-current="step"] .ic{background:var(--yellow);border-color:var(--yellow);border-style:solid;color:#23262d}
 .stop.exp[aria-current="step"] .n{color:var(--yellow)}
 .xp{display:grid;gap:18px;justify-items:center;padding:4px 0 10px}
-/* тарифы экспедиции (последний день): тексты и цены — из презентации эфира 6.12 */
-.tf{display:grid;gap:16px;margin:0 0 30px}
-.tf-head{display:grid;gap:8px}
-.tf-head .tips-k{color:var(--night)}
-.tf-head h3{margin:0;font-family:var(--mono);font-weight:600;text-transform:uppercase;font-size:22px;letter-spacing:-.01em}
-.tf-card{position:relative;background:var(--beige);color:#2b2620;border-radius:10px;padding:20px 18px 18px;box-shadow:0 24px 40px -22px rgba(0,0,0,.9)}
-.tf-name{margin:0;font-family:var(--mono);font-weight:600;text-transform:uppercase;font-size:21px;line-height:1.15;padding-right:86px}
-.tf-sub{margin:6px 0 0;font-style:italic;font-size:14px;color:#5b5247}
-.tf-seats{position:absolute;top:16px;right:14px;background:var(--rose);color:#2b2620;font-family:var(--mono);font-size:12px;letter-spacing:.04em;padding:3px 8px;border-radius:4px;transform:rotate(3deg)}
-.tf-card ul{list-style:none;margin:14px 0 0;padding:0}
-.tf-card li{padding:7px 0;border-bottom:1px dashed rgba(43,38,32,.22);font-size:14.5px;line-height:1.35}
-.tf-card li.no{text-decoration:line-through;opacity:.45}
-.tf-card li.all{font-family:var(--mono);font-size:13px;text-transform:uppercase;letter-spacing:.02em;border-bottom:0}
-.tf-old{margin:14px 0 0;font-size:13px;line-height:1.5;color:#7a7065;text-decoration:line-through}
-.tf-price{display:inline-block;margin-top:6px;background:#3b3a36;color:#f4f1ea;font-family:var(--mono);font-size:15px;padding:7px 10px;border-radius:6px;max-width:100%}
-.tf-buy{display:block;margin-top:14px;background:var(--fire);color:var(--night);border:0;border-radius:10px;padding:14px;font-weight:700;font-size:16px;font-family:var(--f);text-align:center;cursor:pointer;width:100%}
+/* тарифы в «Секретной точке» — как в макете Story (рендер): кремовая страница, вкладки, карточка; тексты и цены — из презентации эфира 6.12 */
+.tf{margin:6px 0 30px;background:#FCF5E4;color:#1E1E1E;border-radius:10px;padding:26px 16px 20px;display:grid;gap:14px;box-shadow:0 24px 40px -22px rgba(0,0,0,.9)}
+.tf-k{font-family:"PT Mono",var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#A33C2C}
+.tf h3{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-size:36px;line-height:1;font-weight:600}
+.tf h3 em{color:#A33C2C;font-weight:500}
+.tf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid #1E1E1E}
+.tf-tabs button{border:0;padding:12px 4px;font-family:"PT Mono",var(--mono);font-size:11px;line-height:1.25;text-transform:uppercase;background:#FCF5E4;color:#1E1E1E;cursor:pointer}
+.tf-tabs button+button{border-left:1.5px solid #1E1E1E}
+.tf-tabs button[aria-pressed="true"]{background:#244D24;color:#FCF5E4}
+.tf-card{background:#F5EBD5;padding:18px 16px;display:grid;gap:12px}
+.tf-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tf-top b{font-family:"PT Mono",var(--mono);font-size:16px;text-transform:uppercase}
+.tf-top span{font-size:13px;color:#A33C2C;font-weight:700;white-space:nowrap}
+.tf-card ul{margin:0;padding:0 0 0 18px;display:grid;gap:5px;font-size:14px;line-height:1.4}
+.tf-price{border-top:1px dashed #1E1E1E;padding-top:10px;display:grid;gap:2px}
+.tf-old{font-size:12.5px;color:#7a7065;text-decoration:line-through;line-height:1.45}
+.tf-nw{white-space:nowrap}
+.tf-now{font-family:"Cormorant Garamond",Georgia,serif;font-size:24px;font-weight:600;line-height:1.2}
+.tf-buy{display:block;width:100%;border:0;background:#244D24;color:#FCF5E4;text-align:center;padding:18px;font-weight:700;font-size:16px;letter-spacing:1.5px;text-transform:uppercase;font-family:var(--f);cursor:pointer}
 .xp-ticket{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 110px;width:100%;max-width:560px;border-radius:8px;color:#2b2620;box-shadow:0 24px 40px -22px rgba(0,0,0,.9);background-color:var(--beige);background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .36  0 0 0 0 .26  0 0 0 .2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 .xp-ticket::before,.xp-ticket::after{content:"";position:absolute;right:99px;width:22px;height:22px;border-radius:50%;background:var(--night)}
 .xp-ticket::before{top:-11px} .xp-ticket::after{bottom:-11px}
@@ -939,20 +942,23 @@ const SHOW_TARIFFS=true; // false — скрыть блок тарифов в п
 const CARE_TG='infoalina';
 const TARIFF_DATES='15 декабря — 25 февраля';
 const TF_BASE=['10 модулей','40 видео-уроков','9 практических заданий по всем этапам создания ролика','бонус: медитация для творческого вдохновения','доступ на 6 месяцев после окончания'];
-const TF_ARTIST=['2 прямых эфира с обратной связью и разбором ошибок от Алины','чат участников курса с комьюнити','воркшоп по динамичному монтажу с графическими элементами','воркшоп по проявленности и голосу','воркшоп по заработку на видео и поиску клиентов'];
 const TARIFFS=[
-  {name:'Solo Journey',has:TF_BASE,no:TF_ARTIST,old:['€349 / $407 / ₴17 990 / ₽28 990','€379 / $442 / ₴19 990 / ₽30 990'],price:'€329 / $383 / ₴16 944 / ₽26 450'},
-  {name:'I’m an artist',has:TF_BASE.concat(TF_ARTIST),old:['€399 / $465 / ₴20 249 / ₽32 990','€429 / $500 / ₴22 094 / ₽34 990'],price:'€369 / $430 / ₴19 004 / ₽29 990'},
-  {name:'Creator Room с куратором',sub:'мини-группа с обратной связью от куратора — опытного видеомейкера',seats:'25/50 мест',has:TF_BASE.concat(['3 мастермайнда с разборами от кураторов','чат с мини-группой с куратором','развёрнутая обратная связь на 2 видео-практики в течение курса от своего куратора','сопровождение куратором в создании видео-диплома','обратная связь куратора на все ролики из челленджа по видео']),all:'+ всё, что входит в тариф «I’m an artist»',price:'€619 / $695 / ₴31 225 / ₽49 990'}
+  {name:'Solo Journey',items:TF_BASE,old:['€349 / $407 / ₴17 990 / ₽28 990','€379 / $442 / ₴19 990 / ₽30 990'],price:'€329 / $383 / ₴16 944 / ₽26 450'},
+  {name:'I’m an artist',items:['Всё, что входит в Solo Journey','2 прямых эфира с обратной связью и разбором ошибок от Алины','чат участников курса с комьюнити','воркшоп по динамичному монтажу с графическими элементами','воркшоп по проявленности и голосу','воркшоп по заработку на видео и поиску клиентов'],old:['€399 / $465 / ₴20 249 / ₽32 990','€429 / $500 / ₴22 094 / ₽34 990'],price:'€369 / $430 / ₴19 004 / ₽29 990'},
+  {name:'Creator Room',full:'Creator Room с куратором',note:'25/50 мест',items:['Всё, что входит в I’m an artist','мини-группа с обратной связью от куратора — опытного видеомейкера','3 мастермайнда с разборами от кураторов','чат с мини-группой с куратором','развёрнутая обратная связь на 2 видео-практики в течение курса от своего куратора','сопровождение куратором в создании видео-диплома','обратная связь куратора на все ролики из челленджа по видео'],price:'€619 / $695 / ₴31 225 / ₽49 990'}
 ];
+let TF_SEL=1;
+const tfPrice=p=>p.split(' / ').map(x=>'<span class="tf-nw">'+esc(x)+'</span>').join(' / ');
 function careUrl(name){ return 'https://t.me/'+CARE_TG+'?text='+encodeURIComponent('Привет, хочу узнать про путешествие на тарифе «'+name+'»'); }
 function tariffsBlock(){
   if(!SHOW_TARIFFS) return '';
-  return '<section class="tf" id="tarify"><div class="tf-head"><span class="tips-k">'+esc(TARIFF_DATES)+'</span><h3>Тарифы путешествия</h3></div>'
-    +TARIFFS.map((t,i)=>'<article class="tf-card">'+(t.seats?'<span class="tf-seats">'+esc(t.seats)+'</span>':'')+'<h4 class="tf-name">'+esc(t.name)+'</h4>'+(t.sub?'<p class="tf-sub">'+esc(t.sub)+'</p>':'')
-      +'<ul>'+t.has.map(x=>'<li>'+esc(x)+'</li>').join('')+(t.no||[]).map(x=>'<li class="no">'+esc(x)+'</li>').join('')+(t.all?'<li class="all">'+esc(t.all)+'</li>':'')+'</ul>'
-      +(t.old?'<p class="tf-old">'+t.old.map(esc).join('<br>')+'</p>':'')+'<span class="tf-price">'+esc(t.price)+'</span>'
-      +'<button class="tf-buy" type="button" data-buy="'+i+'">Купить</button></article>').join('')+'</section>';
+  const t=TARIFFS[TF_SEL];
+  return '<section class="tf" id="tarify"><span class="tf-k">'+esc(TARIFF_DATES)+'</span><h3>Выбери <em>свой формат</em></h3>'
+    +'<div class="tf-tabs" role="group" aria-label="Тарифы">'+TARIFFS.map((x,i)=>'<button type="button" data-tf="'+i+'" aria-pressed="'+(i===TF_SEL)+'">'+esc(x.name)+'</button>').join('')+'</div>'
+    +'<div class="tf-card"><div class="tf-top"><b>'+esc(t.full||t.name)+'</b>'+(t.note?'<span>'+esc(t.note)+'</span>':'')+'</div>'
+    +'<ul>'+t.items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
+    +'<div class="tf-price">'+(t.old?'<span class="tf-old">'+t.old.map(tfPrice).join('<br>')+'</span>':'')+'<span class="tf-now">'+tfPrice(t.price)+'</span></div></div>'
+    +'<button class="tf-buy" type="button" data-buy="'+TF_SEL+'">Купить</button></section>';
 }
 /* блоки с сайта курса solopovafilmyourstory.com/home, тексты без изменений */
 const SITE_SKILLS=['Поиск аутентичных идей для авторских роликов, научитесь черпать вдохновение из своей жизни','Съемка качественных кадров на телефон, которые не отличить от кадров, снятых на камеру','Цветокоррекция роликов, которая передает атмосферу','Кинематографичный монтаж на телефоне','Передача смыслов, историй и эмоций через визуальный сторителлинг','Использование естественного освещения в своих видео','Саунд-дизайн для создания глубины звука в роликах','Сценарный сторителлинг, захватывающий внимание','Продвижение ваших роликов в социальных сетях, работа с алгоритмами','Работа с нейросетями для интеграции ИИ во все этапы работы'];
@@ -970,7 +976,7 @@ function expedition(){
   if(!D.exp) D.exp={claimed:false,no:''};
   if(!D.exp.no){ D.exp.no=String(1000+Math.floor(Math.random()*9000)); persist(); }
   const nm=(D.me.name||'').trim(), idea=(D.d1.idea||'').trim().replace(/\s+/g,' '), ideaShort=idea.length>70?idea.slice(0,68)+'…':idea;
-  const head='<div class="day-head"><span class="k">film your story · что дальше</span><h2>Секретная точка</h2><p class="intro">Наш мастер-класс подходит к концу, но для всех участников мастер-класса действуют особые условия на зимний поток Film Your Story. Это большое путешествие на 3 месяца, где мы учимся создавать настоящие мини-фильмы о своей жизни.</p></div>'+siteBlocks();
+  const head='<div class="day-head"><span class="k">film your story · что дальше</span><h2>Секретная точка</h2><p class="intro">Наш мастер-класс подходит к концу, но для всех участников мастер-класса действуют особые условия на зимний поток Film Your Story. Это большое путешествие на 3 месяца, где мы учимся создавать настоящие мини-фильмы о своей жизни.</p></div>'+siteBlocks()+tariffsBlock();
   const ticket='<div class="xp-ticket"><div class="xp-main"><span class="xp-k">film your story · экспедиция</span><h3>Пропуск<br>в экспедицию</h3>'
     +'<dl><dt>творец</dt><dd>'+esc(nm||'—')+'</dd><dt>идея</dt><dd>'+esc(ideaShort||'твоя история')+'</dd><dt>маршрут</dt><dd>от идеи до фильма</dd><dt>старт</dt><dd>скоро</dd></dl></div>'
     +'<div class="xp-stub" aria-hidden="true"><span class="xp-bar"></span><span class="xp-no">№ '+D.exp.no+'</span></div></div>';
@@ -1049,7 +1055,6 @@ function day4(){
   const allDone=[0,1,2,3].every(i=>D.done[i]);
   return lessonCard(LIVE_URL,'Прямой эфир у костра',LIVE_WHEN||'Присоединяйся по ссылке',true)
     +(LIVE_WHEN&&!okUrl(LIVE_URL)?'<p class="hint" style="color:var(--snow-dim);margin:-12px 0 20px">'+esc(LIVE_WHEN)+'</p>':'')
-    +tariffsBlock()
     +'<div class="grid">'+routeBlock()+'</div>'
     +(allDone&&D.done[4]?'<div class="final"><b>Поход пройден</b>Спасибо, что дошли до костра. Твоя история уже снята, и это только начало.</div>':'');
 }
@@ -1136,6 +1141,7 @@ document.addEventListener('click',e=>{
     if(hit){ persist(); setTimeout(refreshTasks,400); } }
   const by=t.closest('[data-buy]'); if(by){ const tf=TARIFFS[Number(by.dataset.buy)]; if(tf){ const u=careUrl(tf.name), W=window.Telegram&&window.Telegram.WebApp; track('link',{to:'exp'});
       if(W&&W.openTelegramLink&&(W.initData||(W.platform&&W.platform!=='unknown'))) W.openTelegramLink(u); else window.open(u,'_blank','noopener'); } return; }
+  const tfb=t.closest('[data-tf]'); if(tfb){ TF_SEL=Number(tfb.dataset.tf); const sec=document.getElementById('tarify'); if(sec) sec.outerHTML=tariffsBlock(); return; }
   if(t.closest('[data-tz]')){ S.tz=!S.tz; render(); return; }
   const rm=t.closest('[data-remind]'); if(rm){ const [c,i]=rm.dataset.remind.split('-').map(Number); addToCal(()=>{ D.tasks[c][i]=true; persist(); render(); toast('Открываю календарь'); }); return; }
   if(t.closest('[data-cal-add]')){ addToCal(()=>{ D.tasks[0][REMIND_I]=true; persist(); render(); toast('Открываю календарь'); }); return; }
