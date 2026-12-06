@@ -66,6 +66,8 @@ const SEND = "✅ Разослать всем", CANCEL = "✖️ Отмена", 
 // Кому отправить: кнопка → аудитория (broadcast_drafts.audience → broadcasts.audience). Старая кнопка SEND — зарегистрированным.
 // После выбора бот переспрашивает: «Отправить?» — можно подтвердить, добавить кнопку или выбрать других получателей.
 const CONFIRM = "🚀 Да, отправить", REPICK = "↩️ Выбрать других получателей";
+// Текст отдельным сообщением сразу после фото/видео/альбома (так можно дать длинный текст и кнопки к альбому)
+const ADDTEXT = "📝 Добавить текст отдельным сообщением";
 const WHO: Record<string, string> = { all: "всем, кто зашёл в бота", registered: "зарегистрированным", unregistered: "тем, кто зашёл, но не оставил контакт", nochannel: "зарегистрированным, но не вступившим в канал", dec5: "тем, кто не смотрел уроки или не заходил на платформу 2 дня" };
 const AUD: Record<string, { aud: string; who: string }> = {
   // сегмент из представления aud_dec5: не нажимали «Смотреть урок» ИЛИ не заходили на платформу 2 дня (или ни разу)
@@ -127,36 +129,40 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     return `Кому отправить?\n• 📅 рассылка 5 декабря (не смотрели уроки или не заходили 2 дня) — ${d5}\n• всем, кто зашёл в бота — ${a}\n• только зарегистрированным — ${r}\n• только тем, кто не оставил контакт — ${u}\n• зарегистрированным, но не в канале — ${nc}`;
   };
   const SENDS = Object.keys(AUD).filter((k) => k !== SEND);
-  const menu = (hasButtons: boolean) => ({
-    keyboard: [...SENDS.map((t) => [{ text: t }]), [{ text: ADDBTN }], hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
+  const menu = (hasButtons: boolean, showText = !hasTail) => ({
+    keyboard: [...SENDS.map((t) => [{ text: t }]), [{ text: ADDBTN }], ...(showText ? [[{ text: ADDTEXT }]] : []), hasButtons ? [{ text: CLEARBTN }, { text: CANCEL }] : [{ text: CANCEL }]],
     resize_keyboard: true,
   });
   const appWarn = (buttons: any[] | null | undefined) => JSON.stringify(buttons ?? []).includes('"web_app"') && !openAll(m)
     ? "\n\n⚠️ Кнопка «платформа» откроется только у зарегистрированных — тем, кто без контакта, лучше отправить без неё или с кнопкой «контакт»." : "";
   const contactWarn = (aud: string, buttons: any[] | null | undefined) => hasContact(buttons) && aud !== "unregistered"
     ? "\n\n⚠️ Кнопка «поделиться контактом» нужна только тем, кто не оставил контакт. Лучше выбрать «Только без контакта»." : "";
-  const confirmMenu = (album: boolean, hasButtons = false) => ({
-    keyboard: [[{ text: CONFIRM }], ...(album ? [] : [[{ text: ADDBTN }]]), ...(hasButtons ? [[{ text: CLEARBTN }]] : []), [{ text: REPICK }], [{ text: CANCEL }]],
+  const confirmMenu = (album: boolean, hasButtons = false, tail = hasTail) => ({
+    keyboard: [[{ text: CONFIRM }], ...(album && !tail ? [] : [[{ text: ADDBTN }]]), ...(tail ? [] : [[{ text: ADDTEXT }]]), ...(hasButtons ? [[{ text: CLEARBTN }]] : []), [{ text: REPICK }], [{ text: CANCEL }]],
     resize_keyboard: true,
   });
-  const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "") => {
+  const askConfirm = async (aud: string, buttons: unknown[] | null | undefined, album: boolean, prefix = "", tail = hasTail) => {
     const n = await audCount(aud);
     const nb = (buttons as unknown[] | null | undefined)?.length ?? 0;
     const warn = (aud === "all" || aud === "unregistered" ? appWarn(buttons as any[]) : "") + contactWarn(aud, buttons as any[]);
-    return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album ? "Альбом уйдёт без кнопок." : "Кнопок нет — можно добавить.")}${warn}`, confirmMenu(album, nb > 0));
+    const tailNote = tail ? "\nТекст придёт отдельным сообщением сразу под фото/видео" + (nb ? ", кнопки — под текстом." : ".") : "";
+    return reply(`${prefix}Отправить ${WHO[aud]} — ${n} чел.?\n${nb ? `Кнопок в рассылке: ${nb}.` : (album && !tail ? "Альбом уйдёт без кнопок. Чтобы добавить кнопки, сначала добавь текст отдельным сообщением." : "Кнопок нет — можно добавить.")}${tailNote}${warn}`, confirmMenu(album, nb > 0, tail));
   };
-  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience").eq("tg_id", from.id).maybeSingle();
+  const { data: d } = await db.from("broadcast_drafts").select("chat_id,message_id,message_ids,buttons,awaiting_button,audience,extra_message_id,long_text,long_entities,awaiting_text").eq("tg_id", from.id).maybeSingle();
   const isAlbum = (d?.message_ids?.length ?? 0) > 1;
-  const preview = async (buttons: unknown[]) => {
-    if (!d) return;
+  const hasTail = !!(d?.long_text || d?.extra_message_id);
+  // Показать рассыльщику, как увидят участницы: фото/видео/альбом (без подписи, если она длинная), затем текст отдельным сообщением с кнопками
+  const preview = async (buttons: unknown[], dd: any = d) => {
+    if (!dd) return;
     await reply("Вот так это увидят участницы 👇");
-    const body: any = { chat_id: chat, from_chat_id: d.chat_id, message_id: d.message_id, ...(buttons.length ? { reply_markup: markup(buttons as any[]) } : {}) };
-    let r = await tg("copyMessage", body);
-    if (hasContact(buttons as any[])) return;
-    if (!r.ok && buttons.length) {
-      console.error("preview", r);
-      r = await tg("copyMessage", { ...body, reply_markup: { inline_keyboard: (buttons as any[]).map((row) => row.map(({ style: _s, ...b }: any) => b)) } });
-    }
+    const tail = !!(dd.long_text || dd.extra_message_id), album = (dd.message_ids?.length ?? 0) > 1;
+    const mk = buttons.length ? markup(buttons as any[]) : undefined;
+    const strip = (m: any) => m?.inline_keyboard ? { inline_keyboard: m.inline_keyboard.map((row: any[]) => row.map(({ style: _s, ...b }: any) => b)) } : m;
+    const send = async (method: string, body: any) => { let r = await tg(method, body); if (!r.ok && body.reply_markup) { console.error("preview", r.description); r = await tg(method, { ...body, reply_markup: strip(body.reply_markup) }); } return r; };
+    if (album) await tg("copyMessages", { chat_id: chat, from_chat_id: dd.chat_id, message_ids: [...dd.message_ids].sort((x: number, y: number) => x - y), ...(dd.long_text ? { remove_caption: true } : {}) });
+    else await send("copyMessage", { chat_id: chat, from_chat_id: dd.chat_id, message_id: dd.message_id, ...(dd.long_text ? { caption: "" } : {}), ...(!tail && mk ? { reply_markup: mk } : {}) });
+    if (dd.long_text) await send("sendMessage", { chat_id: chat, text: dd.long_text, ...(dd.long_entities ? { entities: dd.long_entities } : {}), link_preview_options: { is_disabled: true }, ...(mk ? { reply_markup: mk } : {}) });
+    else if (dd.extra_message_id) await send("copyMessage", { chat_id: chat, from_chat_id: dd.chat_id, message_id: dd.extra_message_id, ...(mk ? { reply_markup: mk } : {}) });
   };
 
   if (msg.text === CANCEL) {
@@ -187,7 +193,8 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
       send_at: new Date().toISOString(), text: "", audience: aud,
       copy_chat_id: d.chat_id, copy_message_id: d.message_id,
       copy_message_ids: isAlbum ? d.message_ids : null,
-      buttons: !isAlbum && (d.buttons?.length ?? 0) > 0 ? d.buttons : null,
+      buttons: (!isAlbum || hasTail) && (d.buttons?.length ?? 0) > 0 ? d.buttons : null,
+      extra_message_id: d.extra_message_id ?? null, long_text: d.long_text ?? null, long_entities: d.long_entities ?? null,
       note: "из бота от " + (from.username ? "@" + from.username : from.id),
     });
     if (error) { console.error(error); await reply("Не получилось поставить рассылку. Попробуй ещё раз через минуту."); return; }
@@ -195,9 +202,23 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     await reply(`Рассылка запущена: ${who} — ${count} чел. Отправка начнётся в течение минуты.`);
     return;
   }
+  if (msg.text === ADDTEXT) {
+    if (!d) { await reply("Сначала пришли фото, видео или альбом для рассылки, потом добавим к нему текст."); return; }
+    await db.from("broadcast_drafts").update({ awaiting_text: true, awaiting_button: false }).eq("tg_id", from.id);
+    await reply("Пришли текст одним сообщением (до 4096 знаков, можно с форматированием и ссылками). Он уйдёт участницам сразу после фото/видео, а кнопки встанут под ним.", { keyboard: [[{ text: CANCEL }]], resize_keyboard: true });
+    return;
+  }
+  if (d?.awaiting_text && typeof msg.text === "string" && !msg.media_group_id) {
+    const dd = { ...d, extra_message_id: msg.message_id, long_text: null, long_entities: null, awaiting_text: false };
+    await db.from("broadcast_drafts").update({ extra_message_id: msg.message_id, long_text: null, long_entities: null, awaiting_text: false }).eq("tg_id", from.id);
+    await preview(d.buttons ?? [], dd);
+    if (d.audience) await askConfirm(d.audience, d.buttons, isAlbum, "Текст добавлен.\n\n", true);
+    else await reply("Текст добавлен. Теперь можно добавить кнопки — они встанут под текстом.\n\n" + await counts(), menu((d.buttons?.length ?? 0) > 0, false));
+    return;
+  }
   if (msg.text === ADDBTN) {
     if (!d) { await reply("Сначала пришли сообщение для рассылки, потом добавим к нему кнопки."); return; }
-    if (isAlbum) { await reply("К альбому Telegram не даёт прикрепить кнопки. Можно разослать альбом, а следом — отдельное сообщение с текстом и кнопками.", d.audience ? confirmMenu(true) : menu(false)); return; }
+    if (isAlbum && !hasTail) { await reply("К самому альбому Telegram не даёт прикрепить кнопки. Нажми «📝 Добавить текст отдельным сообщением» — текст уйдёт сразу под альбомом, а кнопки встанут под текстом.", d.audience ? confirmMenu(true) : menu(false)); return; }
     if ((d.buttons?.length ?? 0) >= 8) { await reply("Больше 8 рядов кнопок не получится.", d.audience ? confirmMenu(false, true) : menu(true)); return; }
     await db.from("broadcast_drafts").update({ awaiting_button: true }).eq("tg_id", from.id);
     await reply(BTN_HELP, { keyboard: [[{ text: CANCEL }]], resize_keyboard: true }, true);
@@ -232,19 +253,19 @@ async function onBroadcaster(msg: any, chat: number, m: Record<string, { text: s
     if (!r.ok) console.error(r);
     return;
   }
-  // Telegram не даёт боту отправить подпись к фото или видео длиннее 1024 знаков — такая рассылка не дойдёт ни до кого
-  if (typeof msg.caption === "string" && msg.caption.length > 1024) {
-    await reply(`Подпись слишком длинная: ${msg.caption.length} знаков, а бот может разослать подпись не длиннее 1024. Такую рассылку Telegram не пропустит.\n\nСократи подпись или пришли картинку отдельно, а текст — следующим сообщением (в тексте можно до 4096 знаков).`);
-    return;
-  }
+  // Подпись длиннее 1024 знаков бот разослать как подпись не может (ограничение Telegram для ботов):
+  // фото/видео уйдут без подписи, а сам текст — отдельным сообщением сразу следом (long_text)
+  const longCap = typeof msg.caption === "string" && msg.caption.length > 1024;
   // Новое сообщение — новый черновик. Альбом приходит несколькими сообщениями с одним media_group_id — собираем их вместе
   const { data: first, error: de } = await db.rpc("draft_add", { p_tg: from.id, p_chat: chat, p_msg: msg.message_id, p_group: msg.media_group_id ?? null });
   if (de) { console.error(de); await reply("Не получилось сохранить черновик. Пришли ещё раз."); return; }
-  if (!first) return;
+  if (longCap) await db.from("broadcast_drafts").update({ long_text: msg.caption, long_entities: msg.caption_entities ?? null, extra_message_id: null }).eq("tg_id", from.id);
+  const capNote = longCap ? "\n\n✍️ Подпись длиннее 1024 знаков, а Telegram не даёт ботам рассылать такие подписи. Поэтому участницы получат фото/видео без подписи, а сразу под ним — этот текст отдельным сообщением. Кнопки встанут под текстом." : "";
+  if (!first) { if (longCap) await reply(capNote.trim(), menu(false, false)); return; }
   await tg("sendMessage", {
     chat_id: chat, reply_to_message_id: msg.message_id,
-    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} уйдёт ровно в таком виде.\n\n${await counts()}\n\nМожно добавить кнопки. Если нужно поправить текст — просто пришли новый вариант.`,
-    reply_markup: menu(false),
+    text: `${msg.media_group_id ? "Этот альбом" : "Это сообщение"} уйдёт ровно в таком виде.${capNote}\n\n${await counts()}\n\nМожно добавить кнопки${longCap ? "" : " или длинный текст отдельным сообщением (кнопка «📝 Добавить текст отдельным сообщением»)"}. Если нужно поправить — просто пришли новый вариант.`,
+    reply_markup: menu(false, !longCap),
   });
 }
 
