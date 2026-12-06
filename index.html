@@ -935,6 +935,7 @@ function day0(){
 const EXP={key:'ekspediciya',name:'Секретная точка'};
 const EXP_URL='https://solopovafilmyourstory.com/home#rec826934466'; // ссылка «узнать про экспедицию»
 /* тарифы — из презентации эфира 6.12 (6.12_compressed-1.pdf, слайды 125–127); «Купить» открывает чат отдела заботы с готовым сообщением */
+const SHOW_TARIFFS=false; // true — показать блок тарифов в последнем дне (скрыт 06.12 по просьбе команды)
 const CARE_TG='infoalina';
 const TARIFF_DATES='15 декабря — 25 февраля';
 const TF_BASE=['10 модулей','40 видео-уроков','9 практических заданий по всем этапам создания ролика','бонус: медитация для творческого вдохновения','доступ на 6 месяцев после окончания'];
@@ -946,6 +947,7 @@ const TARIFFS=[
 ];
 function careUrl(name){ return 'https://t.me/'+CARE_TG+'?text='+encodeURIComponent('Привет, хочу узнать про путешествие на тарифе «'+name+'»'); }
 function tariffsBlock(){
+  if(!SHOW_TARIFFS) return '';
   return '<section class="tf" id="tarify"><div class="tf-head"><span class="tips-k">'+esc(TARIFF_DATES)+'</span><h3>Тарифы путешествия</h3></div>'
     +TARIFFS.map((t,i)=>'<article class="tf-card">'+(t.seats?'<span class="tf-seats">'+esc(t.seats)+'</span>':'')+'<h4 class="tf-name">'+esc(t.name)+'</h4>'+(t.sub?'<p class="tf-sub">'+esc(t.sub)+'</p>':'')
       +'<ul>'+t.has.map(x=>'<li>'+esc(x)+'</li>').join('')+(t.no||[]).map(x=>'<li class="no">'+esc(x)+'</li>').join('')+(t.all?'<li class="all">'+esc(t.all)+'</li>':'')+'</ul>'
