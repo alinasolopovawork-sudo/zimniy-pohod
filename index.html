@@ -355,6 +355,22 @@ main.wrap{padding-block:34px 40px}
 .stop.exp[aria-current="step"] .ic{background:var(--yellow);border-color:var(--yellow);border-style:solid;color:#23262d}
 .stop.exp[aria-current="step"] .n{color:var(--yellow)}
 .xp{display:grid;gap:18px;justify-items:center;padding:4px 0 10px}
+/* тарифы экспедиции (последний день): тексты и цены — из презентации эфира 6.12 */
+.tf{display:grid;gap:16px;margin:0 0 30px}
+.tf-head{display:grid;gap:8px}
+.tf-head .tips-k{color:var(--night)}
+.tf-head h3{margin:0;font-family:var(--mono);font-weight:600;text-transform:uppercase;font-size:22px;letter-spacing:-.01em}
+.tf-card{position:relative;background:var(--beige);color:#2b2620;border-radius:10px;padding:20px 18px 18px;box-shadow:0 24px 40px -22px rgba(0,0,0,.9)}
+.tf-name{margin:0;font-family:var(--mono);font-weight:600;text-transform:uppercase;font-size:21px;line-height:1.15;padding-right:86px}
+.tf-sub{margin:6px 0 0;font-style:italic;font-size:14px;color:#5b5247}
+.tf-seats{position:absolute;top:16px;right:14px;background:var(--rose);color:#2b2620;font-family:var(--mono);font-size:12px;letter-spacing:.04em;padding:3px 8px;border-radius:4px;transform:rotate(3deg)}
+.tf-card ul{list-style:none;margin:14px 0 0;padding:0}
+.tf-card li{padding:7px 0;border-bottom:1px dashed rgba(43,38,32,.22);font-size:14.5px;line-height:1.35}
+.tf-card li.no{text-decoration:line-through;opacity:.45}
+.tf-card li.all{font-family:var(--mono);font-size:13px;text-transform:uppercase;letter-spacing:.02em;border-bottom:0}
+.tf-old{margin:14px 0 0;font-size:13px;line-height:1.5;color:#7a7065;text-decoration:line-through}
+.tf-price{display:inline-block;margin-top:6px;background:#3b3a36;color:#f4f1ea;font-family:var(--mono);font-size:15px;padding:7px 10px;border-radius:6px;max-width:100%}
+.tf-buy{display:block;margin-top:14px;background:var(--fire);color:var(--night);border:0;border-radius:10px;padding:14px;font-weight:700;font-size:16px;font-family:var(--f);text-align:center;cursor:pointer;width:100%}
 .xp-ticket{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 110px;width:100%;max-width:560px;border-radius:8px;color:#2b2620;box-shadow:0 24px 40px -22px rgba(0,0,0,.9);background-color:var(--beige);background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .36  0 0 0 0 .26  0 0 0 .2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 .xp-ticket::before,.xp-ticket::after{content:"";position:absolute;right:99px;width:22px;height:22px;border-radius:50%;background:var(--night)}
 .xp-ticket::before{top:-11px} .xp-ticket::after{bottom:-11px}
@@ -918,6 +934,24 @@ function day0(){
 }
 const EXP={key:'ekspediciya',name:'Секретная точка'};
 const EXP_URL='https://solopovafilmyourstory.com/home#rec826934466'; // ссылка «узнать про экспедицию»
+/* тарифы — из презентации эфира 6.12 (6.12_compressed-1.pdf, слайды 125–127); «Купить» открывает чат отдела заботы с готовым сообщением */
+const CARE_TG='infoalina';
+const TARIFF_DATES='15 декабря — 25 февраля';
+const TF_BASE=['10 модулей','40 видео-уроков','9 практических заданий по всем этапам создания ролика','бонус: медитация для творческого вдохновения','доступ на 6 месяцев после окончания'];
+const TF_ARTIST=['2 прямых эфира с обратной связью и разбором ошибок от Алины','чат участников курса с комьюнити','воркшоп по динамичному монтажу с графическими элементами','воркшоп по проявленности и голосу','воркшоп по заработку на видео и поиску клиентов'];
+const TARIFFS=[
+  {name:'Solo Journey',has:TF_BASE,no:TF_ARTIST,old:['€349 / $407 / ₴17 990 / ₽28 990','€379 / $442 / ₴19 990 / ₽30 990'],price:'€329 / $383 / ₴16 944 / ₽26 450'},
+  {name:'I’m an artist',has:TF_BASE.concat(TF_ARTIST),old:['€399 / $465 / ₴20 249 / ₽32 990','€429 / $500 / ₴22 094 / ₽34 990'],price:'€369 / $430 / ₴19 004 / ₽29 990'},
+  {name:'Creator Room с куратором',sub:'мини-группа с обратной связью от куратора — опытного видеомейкера',seats:'25/50 мест',has:TF_BASE.concat(['3 мастермайнда с разборами от кураторов','чат с мини-группой с куратором','развёрнутая обратная связь на 2 видео-практики в течение курса от своего куратора','сопровождение куратором в создании видео-диплома','обратная связь куратора на все ролики из челленджа по видео']),all:'+ всё, что входит в тариф «I’m an artist»',price:'€619 / $695 / ₴31 225 / ₽49 990'}
+];
+function careUrl(name){ return 'https://t.me/'+CARE_TG+'?text='+encodeURIComponent('Привет, хочу узнать про путешествие на тарифе «'+name+'»'); }
+function tariffsBlock(){
+  return '<section class="tf" id="tarify"><div class="tf-head"><span class="tips-k">'+esc(TARIFF_DATES)+'</span><h3>Тарифы путешествия</h3></div>'
+    +TARIFFS.map((t,i)=>'<article class="tf-card">'+(t.seats?'<span class="tf-seats">'+esc(t.seats)+'</span>':'')+'<h4 class="tf-name">'+esc(t.name)+'</h4>'+(t.sub?'<p class="tf-sub">'+esc(t.sub)+'</p>':'')
+      +'<ul>'+t.has.map(x=>'<li>'+esc(x)+'</li>').join('')+(t.no||[]).map(x=>'<li class="no">'+esc(x)+'</li>').join('')+(t.all?'<li class="all">'+esc(t.all)+'</li>':'')+'</ul>'
+      +(t.old?'<p class="tf-old">'+t.old.map(esc).join('<br>')+'</p>':'')+'<span class="tf-price">'+esc(t.price)+'</span>'
+      +'<button class="tf-buy" type="button" data-buy="'+i+'">Купить</button></article>').join('')+'</section>';
+}
 /* блоки с сайта курса solopovafilmyourstory.com/home, тексты без изменений */
 const SITE_SKILLS=['Поиск аутентичных идей для авторских роликов, научитесь черпать вдохновение из своей жизни','Съемка качественных кадров на телефон, которые не отличить от кадров, снятых на камеру','Цветокоррекция роликов, которая передает атмосферу','Кинематографичный монтаж на телефоне','Передача смыслов, историй и эмоций через визуальный сторителлинг','Использование естественного освещения в своих видео','Саунд-дизайн для создания глубины звука в роликах','Сценарный сторителлинг, захватывающий внимание','Продвижение ваших роликов в социальных сетях, работа с алгоритмами','Работа с нейросетями для интеграции ИИ во все этапы работы'];
 const SITE_STAGES=['Поиск аутентичных идей для своих роликов','Подготовка к съемке','Съёмка','Свет','Монтаж','Саунд-дизайн','Сторителлинг','Алгоритмы и продвижение','Конец путешествия','Работа с нейросетями'];
@@ -1013,6 +1047,7 @@ function day4(){
   const allDone=[0,1,2,3].every(i=>D.done[i]);
   return lessonCard(LIVE_URL,'Прямой эфир у костра',LIVE_WHEN||'Присоединяйся по ссылке',true)
     +(LIVE_WHEN&&!okUrl(LIVE_URL)?'<p class="hint" style="color:var(--snow-dim);margin:-12px 0 20px">'+esc(LIVE_WHEN)+'</p>':'')
+    +tariffsBlock()
     +'<div class="grid">'+routeBlock()+'</div>'
     +(allDone&&D.done[4]?'<div class="final"><b>Поход пройден</b>Спасибо, что дошли до костра. Твоя история уже снята, и это только начало.</div>':'');
 }
@@ -1097,6 +1132,8 @@ document.addEventListener('click',e=>{
   const ln=t.closest('a[href^="http"]'); if(ln){ const nm=ln.hasAttribute('data-nomark'), to=nm?'other':trackLinkTo(ln.getAttribute('href')); track('link',{to:to==='l1r'?'l1':to});   /* сервер знает только l1: «второй раз» считаем как урок 1; урок по монтажу в дне 1 задачу дня 3 не отмечает */
     let hit=false; if(!nm) TASKS.forEach((ts,n)=>ts.forEach((k,i)=>{ if(k.link===to&&!D.tasks[n][i]){ D.tasks[n][i]=true; hit=true; } }));
     if(hit){ persist(); setTimeout(refreshTasks,400); } }
+  const by=t.closest('[data-buy]'); if(by){ const tf=TARIFFS[Number(by.dataset.buy)]; if(tf){ const u=careUrl(tf.name), W=window.Telegram&&window.Telegram.WebApp; track('link',{to:'exp'});
+      if(W&&W.openTelegramLink&&(W.initData||(W.platform&&W.platform!=='unknown'))) W.openTelegramLink(u); else window.open(u,'_blank','noopener'); } return; }
   if(t.closest('[data-tz]')){ S.tz=!S.tz; render(); return; }
   const rm=t.closest('[data-remind]'); if(rm){ const [c,i]=rm.dataset.remind.split('-').map(Number); addToCal(()=>{ D.tasks[c][i]=true; persist(); render(); toast('Открываю календарь'); }); return; }
   if(t.closest('[data-cal-add]')){ addToCal(()=>{ D.tasks[0][REMIND_I]=true; persist(); render(); toast('Открываю календарь'); }); return; }
