@@ -607,6 +607,8 @@ const LESSON_1_REPEAT='https://www.youtube.com/watch?v=bd0UWIa2t30';     // сс
 const MATERIALS_URL='https://drive.google.com/drive/folders/1c7uckrLyqHia2-Q_4TFqJauyMdSgn3sH?usp=share_link';   // Google Диск с материалами (день 3, «Привал»)
 const MATERIALS_REPEAT_URL='https://drive.google.com/drive/folders/1s2UxoaZ5d_V6MWSXWoPGZ4RYh2h5mTaW?usp=share_link';   // Google Диск: материалы к уроку для второго раза (день 2)
 const LIVE_URL='';            // ссылка на прямой эфир у костра
+const LIVE_REPLAY='https://kinescope.io/0cGKumx45Srpubre6g1a6N';   // запись онлайн-встречи у костра (06.12), день 4
+const LIVE_REPLAY_IMG='https://edge-ams-1.kinescopecdn.net/95aa7b73-0d93-4f49-910d-f2309b1dfeaf/posters/1a8d455e-89d8-48fe-b94e-042edfdcbf83/poster_lg/ead78bfe-ac04-4cb0-9e6d-3791fd400ecc.jpg';   // обложка записи с Kinescope
 const CHANNEL_URL='https://t.me/+zEnjgArTqOxkMmVi'; // ссылка на канал похода (Telegram и т.п.)
 const LIVE_TIME='16:00 по Берлину'; // время эфира, например: '19:00 по Берлину'
 const LIVE_WHEN='';
@@ -896,11 +898,12 @@ const NIGHT=['s-kto','s-idea','s-struct','s-dosn','s-rolik'];
 const PHOTO={};
 const SUNSET=['s-dna'];
 const card=(icon,title,lead,body)=>'<section class="talk" id="'+(SID[title]||'')+'"><span class="t-part">'+esc(title)+'</span>'+(lead?'<p class="t-lead">'+esc(lead)+'</p>':'')+'<div class="t-plain">'+body+'</div></section>';
-function lessonCard(url,title,note,fire,second,waitTxt,img){
+function lessonCard(url,title,note,fire,second,waitTxt,img,btnTxt){
   const u=okUrl(url), nm=second?' data-nomark="1"':'';
+  const ext=/^https:\/\//.test(img||'');
   /* с обложкой: картинка-ссылка с кнопкой «play», под ней кнопка */
-  if(u&&img&&!fire) return '<div class="lesson lc"'+(second?'':' id="lesson"')+'><a class="lcover" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(title)+'"'+nm+'><picture><source srcset="img/'+img+'.webp" type="image/webp"><img src="img/'+img+'.jpg" alt="'+esc(title)+'" width="960" height="540" loading="lazy"></picture><span class="lplay">'+I.play+'</span></a>'
-    +'<a class="btn snow" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+nm+'>Смотреть урок ↗</a></div>';
+  if(u&&img&&!fire) return '<div class="lesson lc"'+(second?'':' id="lesson"')+'><a class="lcover" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(title)+'"'+nm+'><picture>'+(ext?'':'<source srcset="img/'+img+'.webp" type="image/webp">')+'<img src="'+(ext?esc(img):'img/'+img+'.jpg')+'" alt="'+esc(title)+'" width="960" height="540" loading="lazy"></picture><span class="lplay">'+I.play+'</span></a>'
+    +'<a class="btn snow" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+nm+'>'+(btnTxt||'Смотреть урок ↗')+'</a></div>';
   return '<div class="lesson'+(fire?' fire':'')+'"'+(second?'':' id="lesson"')+'><span class="play">'+(fire?I.fire:I.play)+'</span><div><b>'+esc(title)+'</b><span>'+esc(u?note:(fire?'Ссылка появится в тг-канале мастер-класса':(waitTxt||'Ссылка появится здесь в день урока')))+'</span></div>'+(u?'<a class="btn '+(fire?'fire':'snow')+'" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"'+nm+'>'+(fire?'Перейти в эфир ↗':'Смотреть урок ↗')+'</a>':'<span class="btn off">Скоро</span>')+'</div>';
 }
 function refsBlock(){
@@ -1055,6 +1058,7 @@ function day4(){
   const allDone=[0,1,2,3].every(i=>D.done[i]);
   return lessonCard(LIVE_URL,'Прямой эфир у костра',LIVE_WHEN||'Присоединяйся по ссылке',true)
     +(LIVE_WHEN&&!okUrl(LIVE_URL)?'<p class="hint" style="color:var(--snow-dim);margin:-12px 0 20px">'+esc(LIVE_WHEN)+'</p>':'')
+    +(okUrl(LIVE_REPLAY)?lessonCard(LIVE_REPLAY,'Запись встречи у костра','Смотри на Kinescope',false,true,'',LIVE_REPLAY_IMG,'Смотреть запись ↗'):'')
     +'<div class="grid">'+routeBlock()+'</div>'
     +(allDone&&D.done[4]?'<div class="final"><b>Поход пройден</b>Спасибо, что дошли до костра. Твоя история уже снята, и это только начало.</div>':'');
 }
